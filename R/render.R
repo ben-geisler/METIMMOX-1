@@ -66,7 +66,12 @@ render_output_dir <- function(qmd) {
 #' @return Invisible NULL; stops if quarto exits with a non-zero status.
 run_quarto <- function(qmd, to) {
   cat(sprintf("quarto render %s --to %s\n", qmd, to))
-  status <- system2("quarto", c("render", shQuote(here::here(qmd)), "--to", to))
+  # Render from the source's own folder: Quarto 1.8 computes the HTML
+  # dependency folder (<name>_files/libs) relative to the working directory and
+  # refuses to clean it up when called with an absolute path from the root.
+  old_wd <- setwd(here::here(dirname(qmd)))
+  on.exit(setwd(old_wd), add = TRUE)
+  status <- system2("quarto", c("render", shQuote(basename(qmd)), "--to", to))
   if (!identical(status, 0L)) stop("Render failed: ", qmd, " (", to, ")")
   invisible(NULL)
 }

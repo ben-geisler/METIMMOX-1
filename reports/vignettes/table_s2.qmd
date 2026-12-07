@@ -153,6 +153,36 @@ cat("Table saved to:", here("outputs", "tables", "table_s2.csv"), "\n")
 
 Table S2 has been saved to `outputs/tables/table_s2.csv`.
 
+## Joint distribution of CRP and TMB/BRAF in the economic population
+
+The cost-effectiveness paper reports the two pre-treatment biomarkers only, as a cross-tabulation in the economic prediction population (complete on both biomarkers and both endpoints), whose joint cell counts are the Dirichlet parameters of the probabilistic analysis. TLR is in no economic analysis and is omitted here.
+
+```{r joint-table}
+df_economic <- economic_prediction_population(data)
+v_crp <- factor(as.numeric(as.character(df_economic$crp)), levels = c(0, 1))
+v_tmb <- factor(as.numeric(as.character(df_economic$tmb_braf)), levels = c(0, 1))
+tab_joint <- table(v_crp, v_tmb)
+joint_v <- cramers_v(v_crp, v_tmb)
+joint_fisher_p <- fisher.test(tab_joint)$p.value
+joint_df <- data.frame(
+  CRP = c("Raised (>=5.0 mg/L)", "Normal (<5.0 mg/L)", "Total"),
+  TMB_BRAF_negative = c(tab_joint[, "0"], sum(tab_joint[, "0"])),
+  TMB_BRAF_positive = c(tab_joint[, "1"], sum(tab_joint[, "1"])),
+  Total = c(rowSums(tab_joint), sum(tab_joint)),
+  Cramers_V = joint_v$v,
+  Fisher_p = joint_fisher_p,
+  stringsAsFactors = FALSE
+)
+kable(joint_df[, 1:4], format = "html", row.names = FALSE,
+      caption = sprintf("CRP by TMB/BRAF status (n = %d); Cramer's V %.3f, Fisher exact p = %.2f",
+                        nrow(df_economic), joint_v$v, joint_fisher_p)) %>%
+  kable_styling(bootstrap_options = c("striped", "condensed"), full_width = FALSE, font_size = 12)
+```
+
+```{r save-joint, include=FALSE}
+write_artifact_csv(joint_df, file = here("outputs", "tables", "table_s2_joint.csv"), row.names = FALSE)
+```
+
 ```{r artifact-manifest, include=FALSE}
 finish_artifact_render()
 ```

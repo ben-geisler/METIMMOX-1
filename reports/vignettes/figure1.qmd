@@ -341,7 +341,8 @@ shared_legend <- extract_legend(legend_panel)
 plot_grid_main <- plot_grid(
   panels$joint_os, panels$joint_pfs,
   ncol = 2, nrow = 1,
-  labels = c("A", "B"),
+  # Lowercase part labels, as Springer journals (PharmacoEconomics) require.
+  labels = c("a", "b"),
   label_size = 14
 )
 
@@ -369,10 +370,14 @@ save_artifact_plot(
   bg = "white"
 )
 
+# Vector copy for journal submission (cairo keeps the transparent ribbons).
+save_artifact_plot(here("outputs", "figs", "figure1.eps"), combined_plot, width = 10, height = 5,
+       device = grDevices::cairo_ps, fallback_resolution = 600, bg = "white")
+
 cat("Figure saved to:", here("outputs", "figs", "figure1.png"), "\n")
 ```
 
-Figure 1 has been saved to `outputs/figs/figure1.png`.
+Figure 1 has been saved to `outputs/figs/figure1.png` and `.eps`.
 
 **Notes.** Solid lines are the selected joint parametric models
 (`r models$best_fit$os_distribution` OS, `r models$best_fit$pfs_distribution`

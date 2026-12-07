@@ -155,9 +155,11 @@ figs_dir <- here("outputs", "figs")
 if (!dir.exists(figs_dir)) dir.create(figs_dir, recursive = TRUE)
 save_artifact_plot(here("outputs", "figs", "figure4.png"), p_tornado, width = 9, height = 7,
        dpi = 300, bg = "white")
+save_artifact_plot(here("outputs", "figs", "figure4.eps"), p_tornado, width = 9, height = 7,
+       device = grDevices::cairo_ps, fallback_resolution = 600, bg = "white")
 ```
 
-Figure 4 has been saved to `outputs/figs/figure4.png`. Bars show the change in incremental net monetary benefit (CRP-guided versus standard of care) when a parameter is set to its lower or upper one-way bound. Parameters omitted because neither bound changes the increment: `r if (length(omitted_params) == 0) "none" else paste(omitted_params, collapse = ", ")`.
+Figure 4 has been saved to `outputs/figs/figure4.png` and `.eps`. Bars show the change in incremental net monetary benefit (CRP-guided versus standard of care) when a parameter is set to its lower or upper one-way bound. Parameters omitted because neither bound changes the increment: `r if (length(omitted_params) == 0) "none" else paste(omitted_params, collapse = ", ")`.
 
 ```{r artifact-manifest, include=FALSE}
 finish_artifact_render()

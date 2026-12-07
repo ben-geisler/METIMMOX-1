@@ -38,7 +38,7 @@ Week-4 CRP is not a baseline measurement, but it is known before the decision to
 
 | Item | Generator | Output |
 |---|---|---|
-| Figure 1: prognostic versus predictive biomarker effects (schematic, no trial data) | drawn outside the repository | `docs/manuscripts/1_clinical_effectiveness/versions/figure1_v01.png`, `.eps`, `.pdf` |
+| Figure 1: prognostic versus predictive biomarker effects (schematic, no trial data) | drawn outside the repository | `docs/manuscripts/1_clinical_effectiveness/current/figure1.eps`, `.pdf` |
 | Figure 2: Kaplan-Meier curves by biomarker and arm | [clin_effect_figure1.qmd](reports/vignettes/clin_effect_figure1.qmd) (file name kept from when it was Figure 1) | `outputs/figs/clin_effect_figure1.png`, `.eps` |
 | Table 1: baseline characteristics (n = 68) | [clinical_effectiveness.qmd](reports/clinical_effectiveness.qmd), chunk `table-sample` | rendered report |
 | Table 2: Firth Cox models, OS and PFS (n = 68) | clinical_effectiveness.qmd, chunks `table-os`, `table-pfs` | rendered report |
@@ -77,18 +77,25 @@ Three strategies are compared: standard of care (FLOX alone for everyone), CRP-g
 | Table 1: model inputs | [table_1.qmd](reports/vignettes/table_1.qmd) | `outputs/tables/table_1.csv` |
 | Table 2: base-case results (probabilistic; deterministic) | [table_5.qmd](reports/vignettes/table_5.qmd); [table_4.qmd](reports/vignettes/table_4.qmd) | `outputs/tables/table_5.csv`; `table_4.csv`, `table_s5.csv` |
 | Table 3: biomarker-positive populations | [table_6.qmd](reports/vignettes/table_6.qmd) | `outputs/tables/table_6.csv` |
-| Figure 1: survival of the CRP-guided strategy and standard care | [figure1.qmd](reports/vignettes/figure1.qmd) | `outputs/figs/figure1.png` |
-| Figure 2 and S3: cost-effectiveness plane | [figure2.qmd](reports/vignettes/figure2.qmd) | `outputs/figs/figure2.png`, `figure_s3.png` |
-| Figure 3 and S4: acceptability curves | [figure3.qmd](reports/vignettes/figure3.qmd) | `outputs/figs/figure3.png`, `figure_s4.png` |
-| Figure 4: one-way sensitivity analysis | [figure4.qmd](reports/vignettes/figure4.qmd) | `outputs/figs/figure4.png` |
-| Table S1: patient characteristics | [table_s1.qmd](reports/vignettes/table_s1.qmd) | `outputs/tables/table_s1.csv` |
-| Table S2: biomarker correlations | [table_s2.qmd](reports/vignettes/table_s2.qmd) | `outputs/tables/table_s2.csv` |
-| Table S3: survival model selection | [table_s3.qmd](reports/vignettes/table_s3.qmd) | `outputs/tables/table_s3.csv`, `table_s3_pairs.csv` |
-| Table S4: survival model coefficients | [table_s4.qmd](reports/vignettes/table_s4.qmd) | `outputs/tables/table_s4.csv` |
-| Table S5: external validation of the extrapolation | [survival_external_validation.qmd](reports/technical/survival_external_validation.qmd) | rendered report |
-| Tables S6, S7: full deterministic and enriched-population results | [table_4.qmd](reports/vignettes/table_4.qmd), [table_s6.qmd](reports/vignettes/table_s6.qmd) | `outputs/tables/table_s5.csv`, `table_s6.csv` |
-| Table S8: scenario analyses | [table_s8.qmd](reports/vignettes/table_s8.qmd) | `outputs/tables/table_s8.csv` |
-| Figures S1, S2, S5: Kaplan-Meier versus fits; extrapolations; frontier | [figure_s1.qmd](reports/vignettes/figure_s1.qmd), [figure_s2.qmd](reports/vignettes/figure_s2.qmd), [figure_s5.qmd](reports/vignettes/figure_s5.qmd) | `outputs/figs/figure_s1.png`, `figure_s2.png`, `figure_s5.png` |
+| Figure 1: survival of the CRP-guided strategy and standard care | [figure1.qmd](reports/vignettes/figure1.qmd) | `outputs/figs/figure1.png`, `.eps` |
+| Figure 2 (and supplement Fig. S4): cost-effectiveness plane | [figure2.qmd](reports/vignettes/figure2.qmd) | `outputs/figs/figure2.png`, `.eps`, `figure_s3.png` |
+| Figure 3 (and supplement Fig. S5): acceptability curves | [figure3.qmd](reports/vignettes/figure3.qmd) | `outputs/figs/figure3.png`, `.eps`, `figure_s4.png` |
+| Figure 4: one-way sensitivity analysis | [figure4.qmd](reports/vignettes/figure4.qmd) | `outputs/figs/figure4.png`, `.eps` |
+| Online Resource 1 (supplement, `current/supplement_vNN.docx` of the paper folder) | `docs/manuscripts/2_cost_effectiveness/make_supplement.py` (assembles the rows below; private) | `current/supplement_vNN.md`, `.docx` |
+| Figure S1: patient flow | [figure_s6.qmd](reports/vignettes/figure_s6.qmd) | `outputs/figs/figure_s6.png`, `.eps`; `outputs/tables/figure_s6_flow.csv` |
+| Tables S1, S2: candidate distributions; OS-PFS pairs and ordering | [table_s3.qmd](reports/vignettes/table_s3.qmd) | `outputs/tables/table_s3.csv`, `table_s3_pairs.csv` |
+| Table S3: survival model coefficients | [table_s4.qmd](reports/vignettes/table_s4.qmd) | `outputs/tables/table_s4.csv` |
+| Table S4: OS-PFS coefficient correlations | [joint_survival_sampling.qmd](reports/technical/joint_survival_sampling.qmd) | rendered report |
+| Table S5: distributions of the sampled parameters | [input_parameters.qmd](reports/input_parameters.qmd), [table_s2.qmd](reports/vignettes/table_s2.qmd), [table_1.qmd](reports/vignettes/table_1.qmd) | rendered report; `outputs/tables/table_s2_joint.csv`, `table_1.csv` |
+| Tables S6, S7: patients without a week-4 CRP; restored-cohort increments | [crp_week4_estimand.qmd](reports/technical/crp_week4_estimand.qmd) | rendered report |
+| Table S8: threshold nivolumab price | [cea_numbers.qmd](reports/vignettes/cea_numbers.qmd) | `outputs/tables/cea_threshold_price.csv` |
+| Table S9: patient characteristics | [table_s1.qmd](reports/vignettes/table_s1.qmd) | `outputs/tables/table_s1.csv` |
+| Table S10: CRP by TMB/BRAF (economic population) | [table_s2.qmd](reports/vignettes/table_s2.qmd) | `outputs/tables/table_s2_joint.csv` (`table_s2.csv`: Cramer's V matrix including TLR, not in the paper) |
+| Figures S2, S3: Kaplan-Meier versus fits; extrapolations | [figure_s1.qmd](reports/vignettes/figure_s1.qmd), [figure_s2.qmd](reports/vignettes/figure_s2.qmd) | `outputs/figs/figure_s1.png`, `figure_s2.png` |
+| Table S11: external validation of the extrapolation | [survival_external_validation.qmd](reports/technical/survival_external_validation.qmd) | rendered report |
+| Tables S12, S13: full deterministic and enriched-population results | [table_4.qmd](reports/vignettes/table_4.qmd), [table_s6.qmd](reports/vignettes/table_s6.qmd) | `outputs/tables/table_s5.csv`, `table_s6.csv` |
+| Table S14: scenario analyses | [table_s8.qmd](reports/vignettes/table_s8.qmd), [cea_numbers.qmd](reports/vignettes/cea_numbers.qmd), [OWSA.qmd](reports/OWSA.qmd) | `outputs/tables/table_s8.csv`, `cea_psa_probabilities.csv`; rendered report (survival-family range) |
+| Figures S4, S5, S6: plane with all simulations; acceptability curves; frontier | [figure2.qmd](reports/vignettes/figure2.qmd), [figure3.qmd](reports/vignettes/figure3.qmd), [figure_s5.qmd](reports/vignettes/figure_s5.qmd) | `outputs/figs/figure_s3.png`, `figure_s4.png`, `figure_s5.png` |
 | Numbers in the text only (threshold price, PSA probabilities by price, landmark survival, ...) | [cea_numbers.qmd](reports/vignettes/cea_numbers.qmd) | `outputs/tables/cea_*.csv` |
 
 Method reports: [para_models](reports/para_models.qmd), [input_parameters](reports/input_parameters.qmd), [CEA](reports/CEA.qmd), [OWSA](reports/OWSA.qmd), [biosimilar_scenario](reports/biosimilar_scenario.qmd), [enriched_population](reports/enriched_population.qmd), [biomarker_decomposition](reports/biomarker_decomposition.qmd), and the technical reports in [reports/technical/](reports/technical/) (survival model specification, joint survival sampling, PFS/OS ordering in the PSA, extrapolation plausibility, CRP estimand, external validation). Pipeline: scripts 01-10 with 08b; Figure 3 also needs script 12.

@@ -9,11 +9,18 @@ publication_outputs <- function() {
     "table_s6", "table_s7", "table_s8", "clin_effect_table_s2", "clin_effect_table_s3")
   registry <- c(setNames(lapply(v_figs, function(x) paste0("outputs/figs/", x, ".png")), v_figs),
     setNames(lapply(v_tabs, function(x) paste0("outputs/tables/", x, ".csv")), v_tabs))
+  # Vector copies of the cost-effectiveness paper's figures for submission.
+  for (x in paste0("figure", 1:4)) registry[[x]] <- c(registry[[x]], paste0("outputs/figs/", x, ".eps"))
   registry$figure2 <- c(registry$figure2, "outputs/figs/figure_s3.png")
   registry$figure3 <- c(registry$figure3, "outputs/figs/figure_s4.png")
   registry$clin_effect_figure1 <- c(registry$clin_effect_figure1, "outputs/figs/clin_effect_figure1.eps")
   registry$table_4 <- c(registry$table_4, "outputs/tables/table_s5.csv")
   registry$table_s3 <- c(registry$table_s3, "outputs/tables/table_s3_pairs.csv")
+  # Cost-effectiveness supplement: CRP x TMB/BRAF cross-tabulation (Table S2) and
+  # the patient flow diagram (Figure S6) with its aggregate counts.
+  registry$table_s2 <- c(registry$table_s2, "outputs/tables/table_s2_joint.csv")
+  registry$figure_s6 <- c("outputs/figs/figure_s6.png", "outputs/figs/figure_s6.eps",
+    "outputs/tables/figure_s6_flow.csv")
   # Clinical-effectiveness Supplementary Tables S2/S3 each add a raw-value CSV (issue #192).
   registry$clin_effect_table_s2 <- c(registry$clin_effect_table_s2, "outputs/tables/clin_effect_table_s2_raw.csv")
   registry$clin_effect_table_s3 <- c(registry$clin_effect_table_s3, "outputs/tables/clin_effect_table_s3_raw.csv")

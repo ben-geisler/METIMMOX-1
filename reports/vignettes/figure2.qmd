@@ -93,6 +93,8 @@ if (exists("p_ce")) {
   if (!dir.exists(figs_dir)) dir.create(figs_dir, recursive = TRUE)
   save_artifact_plot(here("outputs", "figs", "figure2.png"), p_ce, width = 9, height = 8,
          dpi = 300, bg = "white")
+  save_artifact_plot(here("outputs", "figs", "figure2.eps"), p_ce, width = 9, height = 8,
+         device = grDevices::cairo_ps, fallback_resolution = 600, bg = "white")
 }
 if (exists("p_ce_s3")) {
   save_artifact_plot(here("outputs", "figs", "figure_s3.png"), p_ce_s3, width = 9, height = 7,
