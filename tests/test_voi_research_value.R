@@ -13,7 +13,7 @@
 #      start year 1.
 #   3. Trial-cost bands: the Norwegian METIMMOX band (NOK 50 million; #213,
 #      proposed main-text default), the oncology band (Moore et al. 2020)
-#      and the Speich 2018 range in 2023 euros against a hand conversion. ENBS and n* on a synthetic EVSI
+#      and the Speich 2018 range in 2026 euros against a hand conversion. ENBS and n* on a synthetic EVSI
 #      curve (Speich band) against a brute-force calculation written out in
 #      the test (low, mid and high trial cost; nivolumab donated and charged); the share of the cost range with
 #      ENBS > 0; n* is NA when no n pays; S4 is costed at S4_RESEARCH_COST.
@@ -120,22 +120,22 @@ design_costs <- rbind(
              p_experimental = 1, administrations = 0, fixed_research_cost = S4_RESEARCH_COST))
 # Cost bands: the Norwegian METIMMOX band (#213, proposed main-text default:
 # NOK 50 million per 80 enrolled at face value to per 68 analysed inflated
-# 2018-2023, at 10.90 NOK/EUR); USD bands inflated with the CPI-U to 2023,
-# converted at the ECB 2023 rate; the Speich 2018 range is the band used for
+# 2018-2026, at 11.00 NOK/EUR; #219); USD bands inflated with the CPI-U to 2026,
+# converted at the 2026 Norges Bank cross rate; the Speich 2018 range is the band used for
 # the brute force.
 bands <- trial_cost_bands()
-to_eur <- function(x, year) x * 304.702 / c("2017" = 245.120, "2019" = 255.657)[[as.character(year)]] / 1.0813
+to_eur <- function(x, year) x * 332.243 / c("2017" = 245.120, "2019" = 255.657)[[as.character(year)]] / (11.00 / 9.5417)
 stopifnot(identical(names(bands), c("norway", "oncology", "speich")), TRIAL_COST_BAND_MAIN == "norway",
-          abs(bands$norway$per_patient[["low"]] - 50e6 / 80 / 10.90) < 1e-8,
-          abs(bands$norway$per_patient[["high"]] - 50e6 / 68 * 130.4 / 108.4 / 10.90) < 1e-8,
-          abs(bands$norway$per_patient_point - 50e6 / 68 / 10.90) < 1e-8,
+          abs(bands$norway$per_patient[["low"]] - 50e6 / 80 / 11.00) < 1e-8,
+          abs(bands$norway$per_patient[["high"]] - 50e6 / 68 * (137.7 * 1.0304) / 108.4 / 11.00) < 1e-8,
+          abs(bands$norway$per_patient_point - 50e6 / 68 / 11.00) < 1e-8,
           bands$norway$per_patient[["low"]] < bands$norway$per_patient_point,
           bands$norway$per_patient_point < bands$norway$per_patient[["high"]],
-          all(bands$norway$fixed == 0), bands$norway$price_year == 2023,
+          all(bands$norway$fixed == 0), bands$norway$price_year == 2026,
           grepl("NOK 50 million", bands$norway$source),
           abs(bands$oncology$per_patient[["low"]] - to_eur(80880, 2019)) < 1e-8,
           abs(bands$oncology$per_patient[["high"]] - to_eur(155714, 2019)) < 1e-8,
-          all(bands$oncology$fixed == 0), bands$oncology$price_year == 2023,
+          all(bands$oncology$fixed == 0), bands$oncology$price_year == 2026,
           abs(bands$speich$per_patient[["low"]] - to_eur(43, 2017)) < 1e-10,
           abs(bands$speich$per_patient[["high"]] - to_eur(103254, 2017)) < 1e-8,
           abs(bands$speich$fixed[["high"]] - to_eur(2e5, 2017)) < 1e-8,
@@ -147,7 +147,7 @@ stopifnot(max(abs(df_onc$per_patient - bands$oncology$per_patient[["low"]] *
 # The default band is the main-text (Norwegian) band.
 df_nor <- trial_cost_parameters(c(0, 1))
 stopifnot(max(abs(df_nor$per_patient - bands$norway$per_patient[c("low", "high")])) < 1e-8)
-expect_error_matching(usd_to_eur2023(1, 2005), "No CPI-U value")
+expect_error_matching(usd_to_eur2026(1, 2005), "No CPI-U value")
 band_s <- bands$speich
 enbs <- enbs_analysis(df_value, design_costs, u_grid = seq(0, 1, length.out = 21), band = band_s, cost_band = "speich")
 enbs_onc <- enbs_analysis(df_value, design_costs, u_grid = seq(0, 1, length.out = 21))

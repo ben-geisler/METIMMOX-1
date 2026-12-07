@@ -58,7 +58,11 @@ dsa_linked <- function(par, fmt) {
 }
 fmt_prob <- function(x) sprintf("%.3f", x)
 fmt_util <- function(x) sprintf("%.2f", x)
-fmt_cost <- function(x) format(round(x), big.mark = ",")
+# Costs under EUR 10 (the CRP test since #219) keep two decimals so their
+# +/-20% range does not round to a single value.
+fmt_cost <- function(x) vapply(x, function(v) {
+  if (abs(v) > 0 && abs(v) < 10) sprintf("%.2f", v) else format(round(v), big.mark = ",")
+}, character(1))
 fmt_pct  <- function(x) sprintf("%g%%", 100 * x)
 fmt_yr   <- function(x) sprintf("%g", x)
 
@@ -186,8 +190,8 @@ table_1 <- data.frame(
   Source = c(
     "METIMMOX", "METIMMOX",
     utility_meta$source, utility_meta$source,
-    "Assumption", "NoMA", "Local", "Local",
-    "Ref 27", "Ref 28",
+    "DMP 2026 maximum price; assumed discount", "DMP 2026 maximum prices", "Helfo 2026 tariff",
+    "Henkel et al. 2025", "Helfo 2026 tariff", "Bjørnelv et al. 2020",
     "Norwegian guideline; pivotal trials; DMP prices",
     "NoMA guidelines", "Assumption", "Assumption", "METIMMOX protocol"
   ),
@@ -198,11 +202,11 @@ table_1 <- data.frame(
            dsa_linked("u_np", fmt_util), ")"),
     paste(utility_meta$note,
           "- sampled as u_np minus a non-negative decrement; DSA capped at u_np"),
-    paste("Assumption: 40% discount off list price; Norwegian hospital",
+    paste("Assumption: 40% discount off the 2026 maximum price excluding VAT; Norwegian hospital",
           "(LIS tender) prices are confidential and cannot be cited"),
-    "",
-    "CRP strategy only",
-    "TMB/BRAF strategy only",
+    "Drug cost only (oxaliplatin, 5-FU, folinic acid); administration contacts are costed separately",
+    "CRP strategy only; refund divided by an assumed tariff share of 0.40",
+    "TMB/BRAF strategy only; 2024 cost inflated to 2026",
     sprintf("Every %d weeks while progression-free; every %g months when progressed", PF_CT_INTERVAL_WEEKS, PROGRESSED_MONITORING_INTERVAL_MONTHS),
     "",
     sprintf("Charged once at incident progression; %d of %d PFS events are progressions",
@@ -229,7 +233,7 @@ kable(table_1 %>% select(-Category),
   pack_rows(index = table(table_1$Category)[unique(table_1$Category)]) %>%
   footnote(
     general = c(
-      "NoMA = Norwegian Medicines Agency. NGS = next-generation sequencing. Costs in 2023 euros.",
+      sprintf("DMP, NoMA = Norwegian Medical Products Agency (formerly Norwegian Medicines Agency). NGS = next-generation sequencing. Costs in 2026 euros: every input valued in 2026 NOK (costs of other years inflated with the consumer price index) and converted once at %.2f NOK per EUR (Norges Bank, 2026 average).", unit_cost_data$nok_per_eur),
       sprintf("One-way DSA ranges are the base value +/- %.0f%% bounds run by 09_DSA.R (prevalences and utilities capped at 1, costs and prevalences at 0).", 100 * DSA_mult),
       "Discount rate and time horizon are not sampled in the PSA; the ranges are the deterministic structural scenarios run by 09_DSA.R and reported in the OWSA report.",
       "Prevalence notes use the common complete-case economic population and exact binomial 95% CIs. Joint biomarker cell probabilities are sampled together from a Dirichlet distribution with the observed cell counts; the marginal prevalences are derived. DSA bounds change one marginal by +/-20%, retaining the other marginal and joint odds ratio. Every population change reweights control and both guided strategies alike.",

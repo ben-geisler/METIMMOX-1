@@ -38,7 +38,8 @@ Week-4 CRP is not a baseline measurement, but it is known before the decision to
 
 | Item | Generator | Output |
 |---|---|---|
-| Figure 1: Kaplan-Meier curves by biomarker and arm | [clin_effect_figure1.qmd](reports/vignettes/clin_effect_figure1.qmd) | `outputs/figs/clin_effect_figure1.png`, `.eps` |
+| Figure 1: prognostic versus predictive biomarker effects (schematic, no trial data) | drawn outside the repository | `docs/manuscripts/1_clinical_effectiveness/versions/figure1_v01.png`, `.eps`, `.pdf` |
+| Figure 2: Kaplan-Meier curves by biomarker and arm | [clin_effect_figure1.qmd](reports/vignettes/clin_effect_figure1.qmd) (file name kept from when it was Figure 1) | `outputs/figs/clin_effect_figure1.png`, `.eps` |
 | Table 1: baseline characteristics (n = 68) | [clinical_effectiveness.qmd](reports/clinical_effectiveness.qmd), chunk `table-sample` | rendered report |
 | Table 2: Firth Cox models, OS and PFS (n = 68) | clinical_effectiveness.qmd, chunks `table-os`, `table-pfs` | rendered report |
 | Table 3: ridge versus Firth interaction estimates | clinical_effectiveness.qmd, chunks `table-ridge-os`, `table-ridge-pfs`, `table-ridge-seeds` | rendered report |
@@ -60,7 +61,7 @@ Items marked "rendered report" have no CSV: they are the named chunks of the rep
 
 Three strategies are compared: standard of care (FLOX alone for everyone), CRP-guided and TMB/*BRAF*-guided treatment (FLOX + nivolumab for biomarker-positive patients, FLOX alone for the rest).
 
-- **Structure.** Partitioned survival model with three states (progression-free, progressed, dead), weekly cycles, a 10-year horizon, Norwegian healthcare perspective, 4% discounting of costs and QALYs, willingness to pay EUR 51,000 per QALY.
+- **Structure.** Partitioned survival model with three states (progression-free, progressed, dead), weekly cycles, a 10-year horizon, Norwegian healthcare perspective, 4% discounting of costs and QALYs, willingness to pay EUR 55,000 per QALY.
 - **Survival.** One joint parametric model per endpoint on the 68-patient complete-case cohort:
   ```r
   Surv(OSwk,  Death)       ~ Age + sex + Rx + crp*Rx + tmb_braf*Rx
@@ -94,7 +95,7 @@ Method reports: [para_models](reports/para_models.qmd), [input_parameters](repor
 
 ## Paper 3: Value of information
 
-EVPI and EVPPI from the Paper 2 PSA. EVPPI uses nonparametric regression (Strong, Oakley and Brennan 2014, via `voi::evppi()`) on single parameters and parameter groups (biomarker-by-treatment interaction coefficients, joint biomarker prevalence, utilities, resource-use costs, second-line therapy), each with a Monte Carlo standard error. Per-patient values are scaled to the Norwegian population (eligible patients per year from the sourced table `data/external/voi_incidence.csv`, 10-year research horizon, research benefits discounted at 4%). Scenarios repeat the PSA and EVPPI at willingness-to-pay thresholds of EUR 51,000, 100,000 and 150,000 per QALY, at list and biosimilar nivolumab prices.
+EVPI and EVPPI from the Paper 2 PSA. EVPPI uses nonparametric regression (Strong, Oakley and Brennan 2014, via `voi::evppi()`) on single parameters and parameter groups (biomarker-by-treatment interaction coefficients, joint biomarker prevalence, utilities, resource-use costs, second-line therapy), each with a Monte Carlo standard error. Per-patient values are scaled to the Norwegian population (eligible patients per year from the sourced table `data/external/voi_incidence.csv`, 10-year research horizon, research benefits discounted at 4%). Scenarios repeat the PSA and EVPPI at willingness-to-pay thresholds of EUR 55,000, 100,000 and 150,000 per QALY, at list and biosimilar nivolumab prices.
 
 | Item | Generator | Output |
 |---|---|---|
@@ -117,6 +118,7 @@ With access, the pipeline expects:
 | `data/external/survival_benchmarks.csv` | published survival estimates for the external validation, transcribed from Tveit et al. 2012 (doi:10.1200/JCO.2011.38.0915), Guren et al. 2017 (doi:10.1038/bjc.2017.93), Aasebo et al. 2019 (doi:10.1002/cam4.2205), Acta Oncologica 2025 (doi:10.2340/1651-226X.2025.42985) and Sorbye et al. 2013 (doi:10.1093/annonc/mdt197) |
 | `data/external/ssb_07902_2025.csv` | Norwegian 2025 period life table, probabilities of death by age and sex, from [Statistics Norway table 07902](https://www.ssb.no/en/statbank/table/07902) (per 1,000 divided by 1,000) |
 | `data/external/second_line_pathway.csv` | Norwegian second-line pathway after first-line FLOX (shares, guideline doses, public list prices, contacts, cycles from the pivotal second-line trials) with a source per row, read by script 05 through `R/second_line_costs.R` for the base-case second-line cost (#209) |
+| `data/external/unit_costs.csv` | every unit cost of the first-line model in 2026 NOK with a source per row: 2026 DMP maximum prices (nivolumab, oxaliplatin), the 2026 ISF unit price and DRG weight, 2026 Helfo tariffs, published costs of other years, the Statistics Norway consumer price index and the Norges Bank 2026 NOK/EUR rate; read by script 05 through `R/unit_costs.R`, which converts every input once to euros (#219) |
 | `data/external/voi_incidence.csv` | eligible patients per year for population value of information (Norway, Nordic countries, Europe): published incidence, stage, MSS/pMMR and treatment shares with a source per row, read by script 02 through `R/voi_incidence.R` |
 
 The `data/external/` files contain only published values; they live with the data so that `data/` is one folder and are available on request with it.

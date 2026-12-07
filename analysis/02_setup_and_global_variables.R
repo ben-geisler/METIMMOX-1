@@ -43,7 +43,13 @@ cl <- 1/52         # 1 week cycle (not accounting for leap years)
 time_horizon = 520 # 10 years in weeks
 
 ## analysis parameters
-WTP <- 51000       # CE threshold (in Euros)
+# CE threshold in 2026 euros (issue #219): the Norwegian severity-adjusted
+# threshold of NOK 605,000 per QALY (absolute shortfall 12-15.9 QALYs; the
+# Magnussen steps on the NOK 275,000 opportunity cost, unchanged since 2015 and
+# kept by the DMP/Helsedirektoratet rapid assessment of 25 February 2026)
+# converted at the model's 11.00 NOK/EUR (data/external/unit_costs.csv; checked
+# by tests/test_unit_costs.R). Formerly EUR 51,000.
+WTP <- 55000
 DSA_mult <- 0.2    # +/- 20% variations as standard for DSA
 n_samples <- 5000  # number of resampled models
 n_sim <- n_samples # number of PSA simulations

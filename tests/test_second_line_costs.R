@@ -13,9 +13,9 @@
 # 4. Every contract violation stops with a message naming it.
 # 5. Live (when data/external/second_line_pathway.csv exists; it is not in
 #    the public mirror): the sourced table meets the contract, the costs are
-#    finite and ordered, with the model's unit costs read from the
-#    l_params_base literal of analysis/05_basecase_input_parameters.R
-#    (parsed, not run).
+#    finite and ordered, with the model's unit costs from unit_cost_inputs()
+#    (R/unit_costs.R, data/external/unit_costs.csv; #219), as script 05
+#    sets them.
 #
 # Run: "C:\Program Files\R\R-4.3.2\bin\x64\Rscript.exe" tests/test_second_line_costs.R
 # ===============================================================================
@@ -203,21 +203,10 @@ unlink(path)
 cat("PASS: every contract violation stops with a message naming it\n")
 
 # --- 5. Live table -------------------------------------------------------------
-#' Numeric literals of the l_params_base list in analysis/05 (parsed, not run).
-model_unit_costs <- function(file = here::here("analysis", "05_basecase_input_parameters.R"),
-                             names = SECOND_LINE_COST_PARAMETERS) {
-  for (expr in parse(file, keep.source = FALSE)) {
-    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
-        identical(expr[[2]], as.name("l_params_base"))) {
-      v_args <- as.list(expr[[3]])[-1]
-      return(lapply(stats::setNames(names, names), function(name) {
-        x <- v_args[[name]]
-        if (!is.numeric(x)) stop("l_params_base$", name, " is not a numeric literal in ", file)
-        x
-      }))
-    }
-  }
-  stop("No l_params_base assignment in ", file)
+#' The model's unit costs in EUR, as script 05 derives them (#219).
+model_unit_costs <- function(df_pathway, names = SECOND_LINE_COST_PARAMETERS) {
+  source(here::here("R", "unit_costs.R"), local = TRUE)
+  as.list(unit_cost_inputs(read_unit_costs(), df_pathway)$eur[names])
 }
 
 live_path <- here::here(SECOND_LINE_PATHWAY_PATH)
@@ -225,7 +214,7 @@ if (!file.exists(live_path)) {
   cat("SKIP: live second-line pathway table absent (", SECOND_LINE_PATHWAY_PATH, ")\n", sep = "")
 } else {
   df_live <- read_second_line_pathway(live_path)
-  params_live <- model_unit_costs()
+  params_live <- model_unit_costs(df_live)
   live <- second_line_cost(df_live, params_live)
   v_cost <- live$summary$per_progressing
   stopifnot(all(is.finite(as.matrix(live$summary))), all(v_cost > 0),

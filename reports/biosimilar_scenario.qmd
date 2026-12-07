@@ -46,7 +46,7 @@ run_pairwise <- function(params) {
 
 base_params <- l_params_base
 biosimilar_params <- l_params_base
-biosimilar_params$c_drug_nivo <- NIVO_PRICE_BIOSIMILAR  # scenario_analysis.R (#210)
+biosimilar_params$c_drug_nivo <- nivolumab_biosimilar_price(l_params_base$c_drug_nivo)  # scenario_analysis.R (#210, #219)
 
 base_results <- run_pairwise(base_params)
 biosimilar_results <- run_pairwise(biosimilar_params)

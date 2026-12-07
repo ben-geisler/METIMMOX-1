@@ -515,17 +515,17 @@ if (!file.exists(scenario_file) || !file.exists(s7_file)) {
                         c_test_NGS = po_ref$cells$test_costs[["tmb_braf"]])
     space_ref <- policy_space_from_psa(po_ref, live_params)
     pairing_live <- policy_price_pairing(space_ref, c("nivo_0000", "nivo_0011", "nivo_0101"))
-    evpi_cells <- evpi_at_price(pairing_live, price_alt, 51000)$evpi
+    evpi_cells <- evpi_at_price(pairing_live, price_alt, 55000)$evpi
     out_alt <- psa_outcome_matrices(price_pairs[[2]]$psa_obj)
-    evpi_psa <- calculate_evpi_from_nmb(out_alt$effect * 51000 - out_alt$cost)
+    evpi_psa <- calculate_evpi_from_nmb(out_alt$effect * 55000 - out_alt$cost)
     df_s7 <- utils::read.csv(s7_file)
     evpi_s7 <- df_s7$evpi[df_s7$scenario_id == "s1_decreased_nivo" & df_s7$group == "evpi"]
     gaps_ref <- summarise_reproduction_gaps(strategy_reproduction_gaps(space_ref, po_ref))
-    cat(sprintf("Live EVPI at EUR %s and EUR 51,000: cells %.6f, scenario PSA %.6f, Table S7 %.2f (576.72 before the regeneration); draws with a cell crossing: %s\n",
+    cat(sprintf("Live EVPI at EUR %s and EUR 55,000: cells %.6f, scenario PSA %.6f, Table S7 %.2f (576.72 before the regeneration); draws with a cell crossing: %s\n",
                 format(price_alt, big.mark = ","), evpi_cells, evpi_psa, evpi_s7,
                 paste(gaps_ref$n_draws_cell_crossing, collapse = "/")))
     tol_live <- if (all(gaps_ref$n_draws_cell_crossing == 0)) 1e-6 else
-      max(abs(c(gaps_ref$max_abs_gap_cost, 51000 * gaps_ref$max_abs_gap_qalys))) + 1e-6
+      max(abs(c(gaps_ref$max_abs_gap_cost, 55000 * gaps_ref$max_abs_gap_qalys))) + 1e-6
     stopifnot(length(evpi_s7) == 1, abs(evpi_cells - evpi_psa) <= tol_live,
               abs(evpi_psa - evpi_s7) < 0.005)
     cat("PASS: live biosimilar EVPI from the list-price cells equals the scenario PSA and Table S7\n")

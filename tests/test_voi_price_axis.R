@@ -18,7 +18,7 @@
 #   5. Live (when the scenario cache is present and current): the pairing holds
 #      on the scenario cache, the mean administrations match
 #      outputs/tables/cea_threshold_price.csv, and the EVPI at the biosimilar
-#      price and EUR 51,000 equals Table S7 within 1e-6. Skips when the cache
+#      price and EUR 55,000 equals Table S7 within 1e-6. Skips when the cache
 #      is absent or predates the cache fingerprints of #167.
 #
 # Run: "C:\Program Files\R\R-4.3.2\bin\x64\Rscript.exe" tests/test_voi_price_axis.R
@@ -203,7 +203,7 @@ if (!file.exists(scenario_file) || !file.exists(threshold_file) || !file.exists(
                                            df_threshold = df_threshold_live)
     stopifnot(all(pairing_live$checks$passed))
     df_axis_live <- run_price_axis_evpi(
-      pairing_live, c(pairing_live$price_alt, pairing_live$price_ref), 51000,
+      pairing_live, c(pairing_live$price_alt, pairing_live$price_ref), 55000,
       list(annual_incidence = 1, research_horizon = 1, discount_rate = 0))
     evpi_s7 <- df_s7$evpi[df_s7$scenario_id == "s1_decreased_nivo" & df_s7$group == "evpi"]
     evpi_list <- df_axis_live$evpi_per_patient[df_axis_live$c_drug_nivo == pairing_live$price_ref]
@@ -212,7 +212,7 @@ if (!file.exists(scenario_file) || !file.exists(threshold_file) || !file.exists(
     evpi_s7_base <- df_s7$evpi[df_s7$scenario_id == "base" & df_s7$group == "evpi"]
     stopifnot(length(evpi_s7) == 1, abs(evpi_bio - evpi_s7) < 1e-6,
               length(evpi_s7_base) == 1, abs(evpi_list - evpi_s7_base) < 1e-6)
-    cat(sprintf("PASS: live pairing holds; EVPI at EUR %s and EUR 51,000 = %.6f (Table S7 %.6f)\n",
+    cat(sprintf("PASS: live pairing holds; EVPI at EUR %s and EUR 55,000 = %.6f (Table S7 %.6f)\n",
                 format(pairing_live$price_alt, big.mark = ","), evpi_bio, evpi_s7))
   }
 }

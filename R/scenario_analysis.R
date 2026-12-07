@@ -2,22 +2,43 @@
 # Optimized to avoid redundant PSA runs: scenarios sharing the same cost
 # parameters reuse PSA results and only recalculate EVPPI at different WTPs.
 
+#' Biosimilar nivolumab price as a share of the base-case price
+#'
+#' One third (user decision of 16 October 2026, #210). Since #219 the base
+#' price is derived from the 2026 maximum price (unit_cost_inputs()), so the
+#' biosimilar price is computed from it rather than typed (formerly EUR 464,
+#' one third of EUR 1,392).
+NIVO_BIOSIMILAR_SHARE <- 1 / 3
+
 #' Biosimilar nivolumab price (EUR per administration)
 #'
-#' One third of the base-case price of EUR 1,392 (issue #210; formerly EUR 4,641,
-#' one third of the erroneous EUR 13,923). The single definition used by the
-#' scenario PSA (script 12), the biosimilar report, Table S8 and the SMDM poster.
-NIVO_PRICE_BIOSIMILAR <- 464
+#' The single definition used by the scenario PSA (script 12), the biosimilar
+#' report, Table S8 and the SMDM poster.
+#'
+#' @param base_price Base-case nivolumab price per administration
+#'   (`l_params_base$c_drug_nivo`).
+#' @return base_price x NIVO_BIOSIMILAR_SHARE.
+nivolumab_biosimilar_price <- function(base_price) {
+  if (!is.numeric(base_price) || length(base_price) != 1L || !is.finite(base_price) || base_price <= 0) {
+    stop("base_price must be one positive number")
+  }
+  base_price * NIVO_BIOSIMILAR_SHARE
+}
 
 #' Define scenarios for analysis
 #'
 #' @param base_wtp Base case WTP threshold
 #' @param base_c_drug_nivo Base case nivolumab cost
-#' @param decreased_c_drug_nivo Decreased nivolumab cost for scenarios
+#' @param decreased_c_drug_nivo Decreased nivolumab cost for scenarios;
+#'   default nivolumab_biosimilar_price(base_c_drug_nivo)
 #' @return Data frame with scenario definitions
-define_scenarios <- function(base_wtp = 51000,
+define_scenarios <- function(base_wtp = 55000,
                              base_c_drug_nivo = NULL,
-                             decreased_c_drug_nivo = NIVO_PRICE_BIOSIMILAR) {
+                             decreased_c_drug_nivo = NULL) {
+  if (is.null(decreased_c_drug_nivo)) {
+    if (is.null(base_c_drug_nivo)) stop("define_scenarios() needs base_c_drug_nivo")
+    decreased_c_drug_nivo <- nivolumab_biosimilar_price(base_c_drug_nivo)
+  }
 
   df_scenarios <- data.frame(
     scenario_id = c("base", "s1_decreased_nivo",

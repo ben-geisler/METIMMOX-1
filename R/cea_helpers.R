@@ -362,7 +362,7 @@ create_ceac_plot <- function(psa_obj,
                              wtp_line = NULL) {
 
   if (is.null(wtp_line)) {
-    wtp_line <- if (exists("WTP", inherits = TRUE)) get("WTP", inherits = TRUE) else 51000
+    wtp_line <- if (exists("WTP", inherits = TRUE)) get("WTP", inherits = TRUE) else 55000
   }
 
   if (is.null(psa_obj)) {
@@ -409,7 +409,7 @@ create_ceac_plot <- function(psa_obj,
 create_psa_summary_table <- function(psa_obj, wtp = NULL) {
 
   if (is.null(wtp)) {
-    wtp <- if (exists("WTP", inherits = TRUE)) get("WTP", inherits = TRUE) else 51000
+    wtp <- if (exists("WTP", inherits = TRUE)) get("WTP", inherits = TRUE) else 55000
   }
 
   if (is.null(psa_obj)) {

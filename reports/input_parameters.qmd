@@ -203,13 +203,34 @@ knitr::kable(
 
 Unit drug and test costs are **fixed in the PSA** and varied deterministically only (issue #154). They are published tariffs, laboratory prices, or — for nivolumab — an assumed acquisition price; none of them is a quantity that further research could resolve, so sampling them attributed decision uncertainty — and, under the earlier nearest-neighbour value-of-information estimator, research value — to prices that are known. Fixing them roughly halved total EVPI (from EUR 45.2 to EUR 22.1 per patient) without changing any base-case result. Visit, baseline, follow-up and end-of-life costs remain probabilistic because they bundle genuine resource-use uncertainty, and the deterministic influence of the prices is undiminished: the nivolumab price is still the largest unit-price driver of the incremental net benefit for both guided strategies (see the OWSA report for its rank among all parameters and scenarios).
 
-**Outpatient visits** (issue #36) are costed from the Norwegian DRG (ISF) system: an outpatient contact carries DRG weight 0.047, and the 2023 unit price for somatic care is NOK 49,484 (EUR 4,541.60), giving NOK 2,325.75 = `r sprintf("EUR %.2f", l_params_base$c_other_visit)` per visit. The weight does not differ between visit types, so the baseline visit (`c_other_baseline`), visits at administrations and surveillance scans (`c_other_visit`) and the follow-up visit in the progressed state (`c_other_follow`) all take this value; the three parameters are kept separate so that each can be varied on its own in the one-way analysis. The earlier values (EUR 33, 530 and 33) had no documented source.
+**Price year and currency** (issue #219). Every cost input is valued in `r unit_cost_data$price_year` Norwegian kroner and converted once to euros at `r sprintf("%.2f", unit_cost_data$nok_per_eur)` NOK per EUR, the Norges Bank average of 2026. Tariffs and prices of 2026 are used as they are; costs of other years are inflated with the all-items consumer price index of Statistics Norway. The table `data/external/unit_costs.csv` holds every tariff, price, published cost, index value and the rate with its source and retrieval date, and `unit_cost_inputs()` (`R/unit_costs.R`) derives the model inputs below; the second-line pathway converts at the same rate. The former inputs mixed undocumented, 2023, 2024 and 2026 price levels under the label of 2023 euros at an undocumented rate of 10.90.
+
+```{r unit-cost-derivation}
+knitr::kable(
+  data.frame(Parameter = unit_cost_data$derivation$field,
+             NOK = formatC(unit_cost_data$derivation$nok_2026, format = "f", digits = 2, big.mark = ","),
+             EUR = formatC(unit_cost_data$derivation$eur, format = "f", digits = 2, big.mark = ","),
+             Derivation = unit_cost_data$derivation$method,
+             stringsAsFactors = FALSE),
+  format = report_table_format(), booktabs = TRUE, align = c("l", "r", "r", "l"),
+  col.names = c("Parameter", "2026 NOK", "2026 EUR", "Derivation"),
+  caption = "Derivation of the unit costs (2026 prices)") %>%
+  tbl_style(latex_options = "HOLD_position", font_size = 9) %>%
+  tbl_column_spec(1, width = "3.2cm") %>%
+  tbl_column_spec(2, width = "2.2cm") %>%
+  tbl_column_spec(3, width = "2.0cm") %>%
+  tbl_column_spec(4, width = "6.6cm")
+```
+
+**Outpatient visits** (issues #36, #219) are costed from the Norwegian DRG (ISF) system: the 2026 unit price for somatic care is NOK 55,704 and an outpatient consultation for a tumour of the digestive tract (DRG 906A) carries weight 0.050, giving NOK 2,785.20 = `r sprintf("EUR %.2f", l_params_base$c_other_visit)` per visit. The baseline visit (`c_other_baseline`), visits at administrations and surveillance scans (`c_other_visit`) and the follow-up visit in the progressed state (`c_other_follow`) all take this value; the three parameters are kept separate so that each can be varied on its own in the one-way analysis. The former basis (weight 0.047 times the 2023 unit price) recorded no DRG code.
+
+**FLOX, CT, laboratory tests, sequencing and end-of-life care** (issue #219). The FLOX cost is the drug cost of one Nordic FLOX cycle (oxaliplatin 85 mg/m^2^ on day 1, bolus 5-FU 500 mg/m^2^ and folinic acid 60 mg/m^2^ on days 1 and 2) at the 2026 maximum prices excluding VAT, made up from whole vials at the second-line pathway's body surface area; the two outpatient contacts of each cycle, its blood test and the CT scans are costed by their own parameters. The CT scan (thorax, abdomen and pelvis) and the CRP analysis are the 2026 Helfo refunds (categories CT4 and MB3) divided by an assumed tariff share of 0.40, the convention of the routine blood panel, which is the 2023 Helfo panel inflated to 2026. Next-generation sequencing is the cost per sample of TruSight Oncology 500 at Oslo University Hospital (Henkel et al. 2025, 2024 prices), and end-of-life care the mean total health care cost of Norwegian colorectal cancer decedents in their last month of life (Bjørnelv et al. 2020, 2013 prices), both inflated to 2026. The former FLOX (EUR 427) and CT (EUR 386) values could not be traced to the cited sources.
 
 **Monitoring and visits** (issues #164, #207; trial team's answers MON1-MON3 of 15 October 2026). Progression-free patients have a CT scan at baseline and every 8 weeks up to the horizon, during treatment, in the break and after the last sequence. A blood test is drawn in every administration week (every two weeks during a sequence, in both arms) and, off treatment, with every CT (the protocol's 8-weekly schedule; an interpretation of the answers, see docs/decisions.md). A visit is charged at baseline, at every drug administration and at every CT scan, so the scans of the break (week 16) and after the last administration (week 38) each carry a surveillance visit; a FLOX administration (bolus 5-FU/folinic acid on days 1 and 2) counts as two outpatient contacts, a nivolumab administration as one. Progressed patients accrue one follow-up visit and one CT scan every 2.5 months (4.8 per patient-year), integrated over progressed-state occupancy.
 
 **Dispersion of sampled parameters** (issue #56). The four resource-use costs are gamma distributed with a coefficient of variation (CV) of 0.20, and `u_np` (beta) and `u_decrement` (gamma) with a CV of 0.15. Both CVs are **assumptions**: no study reports the dispersion of these costs, and the utility sources give no usable standard error, so conventional moderate values were chosen. They are neither estimated from data nor taken from the literature, and they are not varied in a scenario. A CV of 0.20 gives a gamma 95% interval of about 0.65 to 1.43 times the mean; a CV of 0.15 gives a beta 95% interval for `u_np` = 0.73 of about 0.49 to 0.91.
 
-The nivolumab price of `r sprintf("EUR %s", format(l_params_base$c_drug_nivo, big.mark = ","))` per administration is an **assumption, not a citable tariff**: it represents an assumed Norwegian hospital acquisition price (about 40% below list). Norwegian hospital prices are set by confidential LIS tender and cannot be published; international list prices are higher. Eight administrations give about `r sprintf("EUR %s", format(8 * l_params_base$c_drug_nivo, big.mark = ","))` per treated patient, making this the largest unit-price driver in the model. It is varied by +/-20% in the one-way analysis and by a factor of three in the biosimilar scenario.
+The nivolumab price of `r sprintf("EUR %s", format(l_params_base$c_drug_nivo, big.mark = ","))` per administration is an **assumption, not a citable tariff**: it is the 2026 maximum pharmacy price of a 240 mg vial excluding VAT (NOK 30,687) less an assumed hospital discount of 40% (NOK 18,412). Norwegian hospital prices are set by confidential LIS tender and cannot be published; international list prices are higher. Eight administrations give about `r sprintf("EUR %s", format(round(8 * l_params_base$c_drug_nivo), big.mark = ","))` per treated patient, making this the largest unit-price driver in the model. It is varied by +/-20% in the one-way analysis and by a factor of three in the biosimilar scenario.
 
 ```{r cost-table}
 cost_spec <- parameter_distribution_spec()
@@ -266,7 +287,7 @@ knitr::kable(
   tbl_footnote(
     general = c(
       "Fixed parameters are not sampled in the PSA and therefore carry no value-of-information; they are varied in the one-way analysis.",
-      "Sampled costs are gamma distributed with an assumed CV of 0.20 (no source; see text). Visit costs: DRG weight 0.047 times the 2023 ISF unit price (NOK 49,484).",
+      "Sampled costs are gamma distributed with an assumed CV of 0.20 (no source; see text). Visit costs: DRG 906A weight 0.050 times the 2026 ISF unit price (NOK 55,704). All costs in 2026 euros (see the derivation table).",
       "The CT scan price is also charged once every 2.5 months in the progressed state.",
       "c_other_pp is zero in the base case, which costs second-line therapy at incident progression instead (see below). Its deterministic range is degenerate, so the former EUR 5,000 per quarter is tested as a structural scenario that replaces the second-line pathway."
     ),
@@ -528,4 +549,4 @@ knitr::kable(
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 5.3
+**Report version:** 5.4

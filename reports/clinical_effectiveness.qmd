@@ -35,7 +35,7 @@ execute:
 source(here::here("R/report_setup.R"))
 setup_report(
   sources = c("02", "03"),
-  funs = c("cox_extract", "tlr_landmark"),
+  funs = c("cox_extract", "tlr_landmark", "baseline_characteristics"),
   packages = c("here", "knitr", "kableExtra", "ggplot2", "dplyr", "tidyverse",
                "survival", "survminer", "coxphf", "glmnet", "vcd"),
   set_theme = FALSE
@@ -256,6 +256,11 @@ data_complete$tmb_braf_num <- as.numeric(as.character(data_complete$tmb_braf))
 # Create numeric Rx for ridge regression
 data_complete$Rx_num <- as.numeric(data_complete$Rx) - 1  # 0 = Control, 1 = Experimental
 
+# Baseline disease characteristics for Table 1 only (ECOG, primary side, RAS,
+# metastatic sites): joined from the tidy export by ID, so `data` and the
+# models are unchanged. Added before data_tlr so the TLR columns carry them.
+data_complete <- add_baseline_characteristics(data_complete)
+
 # TLR-COMPLETE COHORT: used only by the exploratory TLR responder and landmark
 # analyses and by the TLR columns of the sample-characteristics table. It is
 # the shared TLR landmark base cohort of tlr_landmark.R (issue #184), the
@@ -358,6 +363,11 @@ crp_arm_n_total <- sum(crp_arm_tab)
 crp_arm_main_tab <- table(data_complete$Rx, data_complete$crp)
 crp_arm_main_n <- sum(crp_arm_main_tab)
 crp_arm_main_fisher_p <- fisher.test(crp_arm_main_tab)$p.value
+# Conditional maximum-likelihood odds ratio of Fisher's test (experimental vs
+# control, CRP-positive vs negative), quoted in the clinical paper.
+crp_arm_main_fisher <- fisher.test(crp_arm_main_tab)
+crp_arm_main_fisher_or <- unname(crp_arm_main_fisher$estimate)
+crp_arm_main_fisher_ci <- unname(crp_arm_main_fisher$conf.int)
 crp_missing <- data[is.na(data$crp), ]
 crp_missing_weeks <- paste(sprintf("%.1f", sort(crp_missing$OSwk)), collapse = ", ")
 # Describe the missing week-4 values by the death/follow-up time relative to
@@ -381,7 +391,7 @@ crp_missing_times <- if (all(crp_missing$Death == 1)) "deaths at weeks" else
 n_cc_out_by_wk4 <- sum(data_complete$OSwk <= 4 | data_complete$PFSwk <= 4)
 ```
 
-**CRP timing.** CRP is not a baseline (pre-randomization) measurement: the value used throughout is the week-4 CRP at the start of nivolumab, matching the post-hoc CRP analysis of the trial paper. Because nivolumab has not yet been given at week 4 and both arms receive identical FLOX until then, the DAG carries no `T -> CRP` edge. Two consequences follow. First, week-4 CRP-positivity differs by arm (experimental `r crp_arm_pos["Experimental arm"]`/`r crp_arm_n["Experimental arm"]`, control `r crp_arm_pos["Control arm"]`/`r crp_arm_n["Control arm"]`; Fisher p = `r format_pvalue(crp_arm_fisher_p)`, n = `r crp_arm_n_total` patients with a week-4 CRP; p = `r format_pvalue(crp_arm_main_fisher_p)`, n = `r crp_arm_main_n` in the complete-case analysis cohort) whereas baseline CRP was balanced (8/38 vs 7/35; p = 1; `CRP0cat` in `01_data_prep.R`, which is not part of the analysis data); this is treated as chance imbalance on a week-4 measurement in a small trial, not as a failure of randomization, and is what the `CRP:Rx` interaction is estimated against. Second, the `r nrow(crp_missing)` patients with no week-4 CRP (`r crp_missing_arm_text` patients) are excluded from the complete-case data: `r crp_missing_outcome` (`r crp_missing_times` `r crp_missing_weeks`). The exclusion is therefore not the same as conditioning on survival to week 4; the technical report `crp_week4_estimand.qmd` restores these patients under alternative CRP assignments. The clock remains randomization; a landmark analysis at week 4 would drop `r if (n_cc_out_by_wk4 == 0) "no further patients" else paste(n_cc_out_by_wk4, "further patient(s)")` from the complete-case cohort.
+**CRP timing.** CRP is not a baseline (pre-randomization) measurement: the value used throughout is the week-4 CRP at the start of nivolumab, matching the post-hoc CRP analysis of the trial paper. Because nivolumab has not yet been given at week 4 and both arms receive identical FLOX until then, the DAG carries no `T -> CRP` edge. Two consequences follow. First, week-4 CRP-positivity differs by arm (experimental `r crp_arm_pos["Experimental arm"]`/`r crp_arm_n["Experimental arm"]`, control `r crp_arm_pos["Control arm"]`/`r crp_arm_n["Control arm"]`; Fisher p = `r format_pvalue(crp_arm_fisher_p)`, n = `r crp_arm_n_total` patients with a week-4 CRP; p = `r format_pvalue(crp_arm_main_fisher_p)`, conditional odds ratio `r sprintf("%.2f (95%% CI %.2f-%.2f)", crp_arm_main_fisher_or, crp_arm_main_fisher_ci[1], crp_arm_main_fisher_ci[2])`, n = `r crp_arm_main_n` in the complete-case analysis cohort) whereas baseline CRP was balanced (8/38 vs 7/35; p = 1; `CRP0cat` in `01_data_prep.R`, which is not part of the analysis data); this is treated as chance imbalance on a week-4 measurement in a small trial, not as a failure of randomization, and is what the `CRP:Rx` interaction is estimated against. Second, the `r nrow(crp_missing)` patients with no week-4 CRP (`r crp_missing_arm_text` patients) are excluded from the complete-case data: `r crp_missing_outcome` (`r crp_missing_times` `r crp_missing_weeks`). The exclusion is therefore not the same as conditioning on survival to week 4; the technical report `crp_week4_estimand.qmd` restores these patients under alternative CRP assignments. The clock remains randomization; a landmark analysis at week 4 would drop `r if (n_cc_out_by_wk4 == 0) "no further patients" else paste(n_cc_out_by_wk4, "further patient(s)")` from the complete-case cohort.
 
 **Model specification is motivated by the causal DAG** (see `dag.qmd` and `dag_associations.qmd`). The DAG encodes treatment (T) as randomized with no parents, so no confounding adjustment is needed for causal identification; Age and Sex are included as precision covariates. Target lesion reduction (TLR) is positive when the sum of target-lesion diameters at the first on-treatment CT is at least 10% below its baseline value. TLR is encoded as a post-randomization intermediate variable (T → TLR → PFS): it is not a pre-treatment baseline characteristic and conditioning on it as a covariate would block part of the treatment effect pathway. TLR is therefore excluded from the primary survival models and examined separately as a descriptive endpoint.
 
@@ -495,11 +505,29 @@ build_col <- function(df) {
   # on-treatment scan, so the TLR-positive row uses the patients with a TLR
   # value as its denominator.
   n_tlr_known  <- sum(!is.na(df$tlr_num))
+  # Baseline disease characteristics: denominator = patients with a value.
+  fmt_known <- function(x, value = 1) {
+    fmt_n_pct(sum(x %in% value), sum(!is.na(x)))
+  }
   c(
     as.character(n),
     fmt_mean_sd(df$Age),
     fmt_n_pct(n_male,   n),
     fmt_n_pct(n_female, n),
+    fmt_known(df$ecog, 0),
+    fmt_known(df$ecog, 1),
+    fmt_known(df$primary_left, 1),
+    fmt_known(df$primary_left, 0),
+    fmt_known(df$ras_mutant, 1),
+    fmt_known(df$n_met_sites, 1),
+    fmt_known(df$n_met_sites, 2),
+    fmt_known(df$n_met_sites, 3:max(3, df$n_met_sites, na.rm = TRUE)),
+    fmt_known(df$met_liver),
+    fmt_known(df$met_lung),
+    fmt_known(df$met_lymph_node),
+    fmt_known(df$met_peritoneum),
+    fmt_known(df$met_other),
+    fmt_known(df$met_unnamed),
     fmt_n_pct(n_ctrl,   n),
     fmt_n_pct(n_exp,    n),
     fmt_n_pct(sum(df$Death),       n),
@@ -520,12 +548,28 @@ sub_tlr_neg <- data_tlr[data_tlr$tlr_num == 0, ]
 sub_tmb_pos <- data_complete[data_complete$tmb_braf_num == 1, ]
 sub_tmb_neg <- data_complete[data_complete$tmb_braf_num == 0, ]
 
-table1_df <- data.frame(
-  Characteristic = c(
+# Row labels and their group (the group headers are dropped under GFM, so each
+# label stands on its own). Order must match build_col().
+table1_rows <- data.frame(
+  label = c(
     "Patients, n",
     "Age, mean (SD)",
     "Male",
     "Female",
+    "ECOG PS 0",
+    "ECOG PS 1",
+    "Left-sided primary",
+    "Right-sided primary",
+    "RAS mutant (KRAS or NRAS)",
+    "Metastatic sites: 1",
+    "Metastatic sites: 2",
+    "Metastatic sites: 3 or more",
+    "Liver metastases",
+    "Lung metastases",
+    "Lymph node metastases",
+    "Peritoneal metastases",
+    "Other metastatic sites",
+    "Site not specified",
     "Control (FLOX alone)",
     "Experimental (FLOX/nivolumab)",
     "Deaths (OS events)",
@@ -534,6 +578,57 @@ table1_df <- data.frame(
     "TLR-positive (early response)",
     "TMB/BRAF-positive"
   ),
+  group = c(NA, rep("Demographics", 3),
+            rep("Disease characteristics", 5),
+            rep("Metastatic disease", 9),
+            rep("Treatment arm", 2), rep("Outcome events", 2),
+            rep("Biomarker prevalence", 3)),
+  stringsAsFactors = FALSE
+)
+stopifnot(length(build_col(sub_overall)) == nrow(table1_rows))
+
+# Missing baseline values (none in the current export) are reported in the
+# footnote; their rows use the patients with a value as denominator.
+baseline_vars <- c(ECOG = "ecog", "primary side" = "primary_left",
+                   "RAS status" = "ras_mutant",
+                   "number of metastatic sites" = "n_met_sites",
+                   "metastatic organs" = "met_liver")
+n_baseline_missing <- vapply(baseline_vars,
+                             function(v) sum(is.na(data_complete[[v]])), integer(1))
+baseline_missing_txt <- if (all(n_baseline_missing == 0)) {
+  "ECOG, primary side, RAS status and metastatic sites are complete for every patient"
+} else {
+  paste0("Missing: ", paste0(names(n_baseline_missing)[n_baseline_missing > 0], " ",
+                             n_baseline_missing[n_baseline_missing > 0],
+                             collapse = ", "),
+         "; these rows use the patients with a value as denominator")
+}
+n_ecog_max <- max(data_complete$ecog, na.rm = TRUE)
+# Recorded number of sites versus the organ groups named in the free text
+# ("other" never holds two organs in this cohort, so one group = one site).
+met_named <- with(data_complete, met_liver + met_lung + met_lymph_node +
+                    met_peritoneum + met_other)
+met_gap <- data_complete$met_unnamed %in% 1
+stopifnot(all(data_complete$n_met_sites[met_gap] - met_named[met_gap] == 1))
+met_gap_txt <- if (!any(met_gap)) {
+  "The recorded number of sites equals the number of organ groups named for every patient"
+} else {
+  paste0("Site not specified: ", sum(met_gap), " patient",
+         if (sum(met_gap) > 1) "s" else "",
+         " whose recorded number of sites (",
+         paste(sort(unique(data_complete$n_met_sites[met_gap])), collapse = ", "),
+         ") is one more than the organs named in the export (",
+         paste(sort(unique(met_named[met_gap])), collapse = ", "),
+         "); the recorded number reproduces Table 1 of Ree et al. 2024 for ",
+         "the 76 randomised patients, so the organ text is taken as incomplete")
+}
+met_other_txt <- metastatic_other_terms_present(data_complete)
+met_other_txt <- if (length(met_other_txt) > 1) {
+  paste(paste(head(met_other_txt, -1), collapse = ", "), "or", tail(met_other_txt, 1))
+} else met_other_txt
+
+table1_df <- data.frame(
+  Characteristic = table1_rows$label,
   Overall = build_col(sub_overall),
   CRP_pos = build_col(sub_crp_pos),
   CRP_neg = build_col(sub_crp_neg),
@@ -544,20 +639,29 @@ table1_df <- data.frame(
   stringsAsFactors = FALSE
 )
 
-table1_df %>%
+table1_kable <- table1_df %>%
   kable(col.names = c("Characteristic", "Overall",
                       "Positive", "Negative",
                       "Positive", "Negative",
                       "Positive", "Negative"),
         caption = "Sample Characteristics by Biomarker Status",
         booktabs = TRUE, format = report_table_format(), align = c("l", rep("c", 7))) %>%
-  tbl_style(latex_options = c("hold_position", "scale_down"), font_size = 9) %>%
+  tbl_style(latex_options = c("hold_position"), font_size = 8) %>%
+  tbl_column_spec(1, width = "3.4cm") %>%
+  tbl_column_spec(2:8, width = "1.6cm") %>%
   tbl_header_above(c(" " = 2, "CRP" = 2, "TLR" = 2, "TMB/BRAF" = 2),
-                   bold = TRUE) %>%
-  tbl_pack_rows("Demographics",          2, 4,  bold = TRUE, italic = FALSE) %>%
-  tbl_pack_rows("Treatment arm",         5, 6,  bold = TRUE, italic = FALSE) %>%
-  tbl_pack_rows("Outcome events",        7, 8,  bold = TRUE, italic = FALSE) %>%
-  tbl_pack_rows("Biomarker prevalence",  9, 11, bold = TRUE, italic = FALSE) %>%
+                   bold = TRUE)
+# Group headers from the row groups, so the row indices are never typed.
+table1_groups <- rle(table1_rows$group)
+table1_ends <- cumsum(table1_groups$lengths)
+for (g in seq_along(table1_groups$values)) {
+  if (is.na(table1_groups$values[g])) next
+  table1_kable <- table1_kable %>%
+    tbl_pack_rows(table1_groups$values[g],
+                  table1_ends[g] - table1_groups$lengths[g] + 1, table1_ends[g],
+                  bold = TRUE, italic = FALSE)
+}
+table1_kable %>%
   tbl_footnote(general = paste0(
              "Percentages within each column use the column subgroup as denominator. ",
              "CRP/TLR/TMB-BRAF rows in the corresponding subgroup column equal 100% by definition. ",
@@ -565,7 +669,14 @@ table1_df %>%
              "); the TLR columns and the TLR-positive row use the ", n_tlr_total,
              " patients with a first on-treatment CT scan. The ", n_tlr_missing,
              " patients without a TLR value (", tlr_missing$arm_text, ") ",
-             tlr_missing_desc, ". Sex: level 0 of the trial variable is female."),
+             tlr_missing_desc, ". Sex: level 0 of the trial variable is female. ",
+             "ECOG PS: Eastern Cooperative Oncology Group performance status at ",
+             "screening (0 to ", n_ecog_max, "). ",
+             "Left-sided primary: left colon or rectum. RAS wild-type tumours ",
+             "include the BRAF-mutant ones. The number of metastatic sites is the ",
+             "trial's recorded count, which counts lymph nodes as a site; the organ ",
+             "rows are not mutually exclusive, and other sites are ", met_other_txt,
+             " (one per patient). ", met_gap_txt, ". ", baseline_missing_txt, "."),
            footnote_as_chunk = TRUE, threeparttable = TRUE)
 ```
 
@@ -2440,4 +2551,4 @@ No interaction is statistically significant. CRP × Rx PFS (HR `r hr_pt(hr_crp_p
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 3.12
+**Report version:** 3.16

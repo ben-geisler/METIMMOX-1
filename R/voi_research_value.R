@@ -25,11 +25,11 @@
 #     cost band (trial_cost_bands()). Main text (PROPOSED in #213, revising
 #     ruling (8) of 11 October 2026; to be confirmed by the user): the
 #     Norwegian anchor, METIMMOX's own cost (NOK 50 million, nivolumab
-#     donated; trial team, 15 October 2026), per patient, in 2023 euros at the
-#     model's 10.90 NOK/EUR. Appendix: the oncology-specific band of Moore et
+#     donated; trial team, 15 October 2026), per patient, in 2026 euros at the
+#     model's 11.00 NOK/EUR (#219). Appendix: the oncology-specific band of Moore et
 #     al. 2020 (the interquartile range for oncology pivotal trials) and the
-#     full range of Speich et al. 2018, both converted to 2023 euros (US CPI-U
-#     to 2023, then the ECB 2023 average rate). TRIAL_COST_BAND_MAIN selects
+#     full range of Speich et al. 2018, both converted to 2026 euros (US CPI-U
+#     to 2026, then the 2026 Norges Bank cross rate). TRIAL_COST_BAND_MAIN selects
 #     the main-text band. Each band is
 #     indexed by u in [0, 1]: per-patient cost geometric between its ends,
 #     fixed cost linear; u = 0 is the low end, 1 the high end. Nivolumab is donated (as in METIMMOX) or charged (administrations
@@ -66,8 +66,8 @@ TRIAL_COST_PER_PATIENT_USD2017 <- c(low = 43, high = 103254)
 #' VERIFY; ASSUMPTION.
 TRIAL_COST_FIXED_USD2017 <- c(low = 0, high = 2e5)
 #' EUR per USD 2017 (annual average reference rate 2017, about 1.13 USD per
-#' EUR). TO VERIFY. Superseded for the conversion by usd_to_eur2023() (#203,
-#' 11 October 2026: inflate in USD, convert at the 2023 rate); kept for the
+#' EUR). TO VERIFY. Superseded for the conversion by usd_to_eur2026() (#203,
+#' 11 October 2026: inflate in USD, convert at the target-year rate; #219: 2026); kept for the
 #' provenance record of voi_research_parameters().
 EUR_PER_USD2017 <- 1 / 1.1297
 #' Oncology-specific estimated cost per patient of pivotal trials, USD (Moore
@@ -86,14 +86,18 @@ TRIAL_COST_ONCOLOGY_PER_PATIENT_USD2019 <- c(low = 80880, median = 100271, high 
 #' Price year assumed for TRIAL_COST_ONCOLOGY_PER_PATIENT_USD2019. ASSUMPTION.
 TRIAL_COST_ONCOLOGY_PRICE_YEAR <- 2019
 #' US CPI-U, all items, U.S. city average, annual averages (1982-84 = 100;
-#' BLS series CUUR0000SA0): 2017 245.120, 2019 255.657, 2023 304.702. TO
-#' VERIFY against the BLS supplemental file.
-US_CPI_U_ANNUAL <- c("2017" = 245.120, "2019" = 255.657, "2023" = 304.702)
-#' USD per EUR, ECB euro reference rate, annual average 2023. TO VERIFY
-#' against the ECB Data Portal (EXR.A.USD.EUR.SP00.A).
-USD_PER_EUR_2023 <- 1.0813
-#' Price year of every trial cost in the ENBS
-TRIAL_COST_PRICE_YEAR <- 2023
+#' BLS series CUUR0000SA0): 2017 245.120, 2019 255.657, 2023 304.702 (TO
+#' VERIFY against the BLS supplemental file); 2026 332.243, the mean of
+#' January-September 2026 (BLS API, retrieved 6 December 2026; October not
+#' published), to be replaced by the annual average once published.
+US_CPI_U_ANNUAL <- c("2017" = 245.120, "2019" = 255.657, "2023" = 304.702, "2026" = 332.243)
+#' USD per EUR in 2026: the cross rate of the Norges Bank 2026 averages
+#' (January-November: 11.00 NOK per EUR, 9.5417 NOK per USD;
+#' data/external/unit_costs.csv), so US dollars reach euros through the
+#' model's one NOK/EUR rate (#219).
+USD_PER_EUR_2026 <- 11.00 / 9.5417
+#' Price year of every trial cost in the ENBS (#219: the model's price year)
+TRIAL_COST_PRICE_YEAR <- 2026
 #' METIMMOX's total trial cost, NOK, with nivolumab donated by BMS (trial
 #' team, 15 October 2026, COST1). Taken as nominal NOK (the trial ran 2018 to
 #' 2023; no cost year was given).
@@ -102,13 +106,17 @@ METIMMOX_TRIAL_COST_NOK <- 50e6
 #' about NOK 735,294 per patient) and patients enrolled (the low end of the
 #' Norwegian band)
 METIMMOX_TRIAL_COST_PATIENTS <- c(analysed = 68, enrolled = 80)
-#' NOK per EUR of the model's costs (#36: the 2023 somatic-care unit price of
-#' NOK 49,484 is EUR 4,541.60 in analysis/05_basecase_input_parameters.R)
-NOK_PER_EUR_MODEL <- 10.90
-#' Norwegian consumer price index, all items, annual averages (2015 = 100;
-#' Statistics Norway, table 03013): 2018 108.4, 2023 130.4. TO VERIFY against
-#' the SSB table.
-NO_CPI_ANNUAL <- c("2018" = 108.4, "2023" = 130.4)
+#' NOK per EUR of the model's costs: the Norges Bank 2026 average, the
+#' `nok_per_eur` of data/external/unit_costs.csv (#219; the live section of
+#' tests/test_voi_research_value.R checks that the two agree). Formerly the
+#' undocumented 10.90.
+NOK_PER_EUR_MODEL <- 11.00
+#' Norwegian consumer price index, all items (2015 = 100; Statistics Norway):
+#' 2018 108.4 and 2023 129.6, annual averages of table 03014 (the former 2023
+#' value 130.4 was wrong); 2026 141.886, the 2025 average 137.7 x the mean of
+#' January-October 2026 on the 2025 = 100 base of table 14700 (103.04), as
+#' cpi_level() of R/unit_costs.R.
+NO_CPI_ANNUAL <- c("2018" = 108.4, "2023" = 129.6, "2026" = 137.7 * 103.04 / 100)
 #' Cost band of the main text: "norway" (PROPOSED in #213, revising ruling (8)
 #' of 11 October 2026, which had "oncology"; to be confirmed by the user)
 TRIAL_COST_BAND_MAIN <- "norway"
@@ -166,37 +174,39 @@ population_scenarios <- function(eligible, accrual = NULL) {
              accrual_scenario = unname(accrual[names(eligible)]), stringsAsFactors = FALSE)
 }
 
-#' Convert US dollars of a price year to 2023 euros
+#' Convert US dollars of a price year to 2026 euros
 #'
-#' Inflates with the US CPI-U annual averages (US_CPI_U_ANNUAL) to 2023 and
-#' converts at the ECB 2023 average rate (USD_PER_EUR_2023): inflation in the
-#' currency of the estimate, then one conversion in the target year.
+#' Inflates with the US CPI-U annual averages (US_CPI_U_ANNUAL) to 2026 and
+#' converts at the 2026 rate (USD_PER_EUR_2026): inflation in the currency of
+#' the estimate, then one conversion in the target year (ruling of 11 October
+#' 2026; target year 2026 since #219).
 #'
 #' @param x Amount(s) in USD of `price_year`.
 #' @param price_year Price year (a name of US_CPI_U_ANNUAL).
-#' @return EUR 2023 (names of `x` kept).
-usd_to_eur2023 <- function(x, price_year) {
+#' @return EUR 2026 (names of `x` kept).
+usd_to_eur2026 <- function(x, price_year) {
   key <- as.character(price_year)
   if (!key %in% names(US_CPI_U_ANNUAL)) stop("No CPI-U value for ", price_year)
-  x * US_CPI_U_ANNUAL[["2023"]] / US_CPI_U_ANNUAL[[key]] / USD_PER_EUR_2023
+  x * US_CPI_U_ANNUAL[[as.character(TRIAL_COST_PRICE_YEAR)]] / US_CPI_U_ANNUAL[[key]] / USD_PER_EUR_2026
 }
 
-#' Trial-cost bands of the ENBS (EUR 2023)
+#' Trial-cost bands of the ENBS (EUR 2026)
 #'
 #' `norway` (main text, proposed in #213): METIMMOX's cost per patient,
 #' NOK 50 million with nivolumab donated, converted at NOK_PER_EUR_MODEL. The
 #' point is the trial team's figure, NOK 50 million / 68 patients taken as
-#' 2023 NOK (`per_patient_point`); the low end divides by the 80 enrolled
-#' patients at face value, the high end inflates the per-analysed-patient cost
-#' from 2018, the first inclusion year, to 2023 with the Norwegian CPI
-#' (NO_CPI_ANNUAL), so the band spans both the denominator and the cost-year
-#' uncertainty. No separate fixed cost (a whole-trial cost per patient).
+#' NOK of the price year (`per_patient_point`); the low end divides by the 80
+#' enrolled patients at face value, the high end inflates the
+#' per-analysed-patient cost from 2018, the first inclusion year, to 2026 with
+#' the Norwegian CPI (NO_CPI_ANNUAL), so the band spans both the denominator
+#' and the cost-year uncertainty. No separate fixed cost (a whole-trial cost
+#' per patient).
 #' `oncology` (appendix): per-patient cost over the oncology interquartile
 #' range of Moore et al. 2020 (TRIAL_COST_ONCOLOGY_PER_PATIENT_USD2019), no
 #' separate fixed cost (the estimates are whole-trial costs divided by the
 #' patients). `speich` (appendix): the full range of Speich et al. 2018
-#' (TRIAL_COST_PER_PATIENT_USD2017, TRIAL_COST_FIXED_USD2017). Both in 2023
-#' euros (usd_to_eur2023()). Nivolumab is costed separately (donated or
+#' (TRIAL_COST_PER_PATIENT_USD2017, TRIAL_COST_FIXED_USD2017). Both in 2026
+#' euros (usd_to_eur2026()). Nivolumab is costed separately (donated or
 #' charged) in trial_cost(). PLACEHOLDERS, TO VERIFY.
 #'
 #' @return Named list of bands (`norway`, `oncology`, `speich`), each
@@ -204,37 +214,37 @@ usd_to_eur2023 <- function(x, price_year) {
 #'   `currency`, `source`, `source_price_year`, `conversion`); `norway` also
 #'   has `per_patient_point`.
 trial_cost_bands <- function() {
-  conversion <- sprintf("US CPI-U to 2023 (%s), then %.4f USD per EUR (ECB 2023 average)",
+  conversion <- sprintf("US CPI-U to 2026 (%s), then %.4f USD per EUR (Norges Bank 2026 cross rate)",
                         paste(names(US_CPI_U_ANNUAL), US_CPI_U_ANNUAL, sep = " ", collapse = ", "),
-                        USD_PER_EUR_2023)
+                        USD_PER_EUR_2026)
   v_nok <- METIMMOX_TRIAL_COST_NOK / METIMMOX_TRIAL_COST_PATIENTS
   list(
     norway = list(
       per_patient = c(low = v_nok[["enrolled"]],
-                      high = v_nok[["analysed"]] * NO_CPI_ANNUAL[["2023"]] / NO_CPI_ANNUAL[["2018"]]) /
+                      high = v_nok[["analysed"]] * NO_CPI_ANNUAL[[as.character(TRIAL_COST_PRICE_YEAR)]] / NO_CPI_ANNUAL[["2018"]]) /
         NOK_PER_EUR_MODEL,
       per_patient_point = v_nok[["analysed"]] / NOK_PER_EUR_MODEL,
       fixed = c(low = 0, high = 0), price_year = TRIAL_COST_PRICE_YEAR, currency = "EUR",
       source = paste0("METIMMOX (NCT03388190): total cost NOK 50 million, nivolumab donated by Bristol-Myers ",
                       "Squibb (trial team, personal communication, 15 October 2026)"),
-      source_price_year = "nominal NOK 2018-2023, taken as 2023",
-      conversion = sprintf(paste0("NOK %.0f per patient (/ %d analysed) taken as 2023 NOK; low end / %d enrolled; ",
-                                  "high end inflated 2018 to 2023 with the Norwegian CPI (%s); %.2f NOK per EUR ",
+      source_price_year = "nominal NOK 2018-2023, taken as 2026",
+      conversion = sprintf(paste0("NOK %.0f per patient (/ %d analysed) taken as 2026 NOK; low end / %d enrolled; ",
+                                  "high end inflated 2018 to 2026 with the Norwegian CPI (%s); %.2f NOK per EUR ",
                                   "(the model's rate)"),
                            v_nok[["analysed"]], as.integer(METIMMOX_TRIAL_COST_PATIENTS[["analysed"]]),
                            as.integer(METIMMOX_TRIAL_COST_PATIENTS[["enrolled"]]),
                            paste(names(NO_CPI_ANNUAL), NO_CPI_ANNUAL, sep = " ", collapse = ", "),
                            NOK_PER_EUR_MODEL)),
     oncology = list(
-      per_patient = usd_to_eur2023(TRIAL_COST_ONCOLOGY_PER_PATIENT_USD2019[c("low", "high")],
+      per_patient = usd_to_eur2026(TRIAL_COST_ONCOLOGY_PER_PATIENT_USD2019[c("low", "high")],
                                    TRIAL_COST_ONCOLOGY_PRICE_YEAR),
       fixed = c(low = 0, high = 0), price_year = TRIAL_COST_PRICE_YEAR, currency = "EUR",
       source = paste0("Moore TJ et al. BMJ Open 2020;10:e038863. doi:10.1136/bmjopen-2020-038863 ",
                       "(oncology pivotal trials, IQR of the estimated cost per patient, USD; drug excluded)"),
       source_price_year = TRIAL_COST_ONCOLOGY_PRICE_YEAR, conversion = conversion),
     speich = list(
-      per_patient = usd_to_eur2023(TRIAL_COST_PER_PATIENT_USD2017, 2017),
-      fixed = usd_to_eur2023(TRIAL_COST_FIXED_USD2017, 2017), price_year = TRIAL_COST_PRICE_YEAR,
+      per_patient = usd_to_eur2026(TRIAL_COST_PER_PATIENT_USD2017, 2017),
+      fixed = usd_to_eur2026(TRIAL_COST_FIXED_USD2017, 2017), price_year = TRIAL_COST_PRICE_YEAR,
       currency = "EUR", source = TRIAL_COST_SOURCE, source_price_year = 2017, conversion = conversion))
 }
 
@@ -242,9 +252,9 @@ trial_cost_bands <- function() {
 #'
 #' @param u Cost index in [0, 1].
 #' @param band A trial_cost_bands() element (default the main-text band).
-#' @param per_patient,fixed Ranges c(low, high) in EUR 2023 (default from
+#' @param per_patient,fixed Ranges c(low, high) in EUR 2026 (default from
 #'   `band`).
-#' @return Data frame with `u`, `per_patient` and `fixed` (EUR 2023).
+#' @return Data frame with `u`, `per_patient` and `fixed` (EUR 2026).
 trial_cost_parameters <- function(u, band = trial_cost_bands()[[TRIAL_COST_BAND_MAIN]],
                                   per_patient = band$per_patient, fixed = band$fixed) {
   if (any(u < 0 | u > 1)) stop("u must lie in [0, 1]")
@@ -1091,6 +1101,7 @@ voi_research_parameters <- function() {
        power = list(POWER_RATE_RATIO, POWER_LEVEL, POWER_ALPHA, POWER_ENDPOINT), max_nodes = DESIGN_MAX_NODES,
        cost = list(TRIAL_COST_PER_PATIENT_USD2017, TRIAL_COST_FIXED_USD2017, EUR_PER_USD2017,
                    TRIAL_COST_GRID_POINTS, S4_RESEARCH_COST, METIMMOX_TRIAL_COST_NOK, METIMMOX_TRIAL_COST_PATIENTS,
-                   NOK_PER_EUR_MODEL, NO_CPI_ANNUAL, TRIAL_COST_BAND_MAIN),
+                   NOK_PER_EUR_MODEL, NO_CPI_ANNUAL, TRIAL_COST_BAND_MAIN, US_CPI_U_ANNUAL, USD_PER_EUR_2026,
+                   TRIAL_COST_PRICE_YEAR),
        e2 = list(E2_TAU_SHARED_DEFAULT, E2_TAU_TRIAL_DEFAULT, E2_MAINTENANCE_LANDMARK_WEEKS, E2_MIN_ESS))
 }

@@ -34,7 +34,7 @@ if (!file.exists(cache_file)) {
        "analysis/12_scenario_EVPPIs.R before rendering this vignette.")
 }
 scenario_cache <- load_scenario_cache(path = cache_file)
-v_wtp <- c(51000, 100000, 150000)
+v_wtp <- c(WTP, 100000, 150000)
 price_of <- function(id) scenario_cache$scenarios$c_drug_nivo[scenario_cache$scenarios$scenario_id == id]
 price_base <- price_of("base")
 price_low <- price_of("s1_decreased_nivo")

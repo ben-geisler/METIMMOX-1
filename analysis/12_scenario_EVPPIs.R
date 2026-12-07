@@ -27,9 +27,9 @@ base_c_drug_nivo <- l_params_base$c_drug_nivo
 
 # Define all scenarios
 scenarios <- define_scenarios(
-  base_wtp = WTP,  # Assuming WTP = 51000 from environment
+  base_wtp = WTP,  # script 02 (EUR 55,000 since #219)
   base_c_drug_nivo = base_c_drug_nivo,
-  decreased_c_drug_nivo = NIVO_PRICE_BIOSIMILAR
+  decreased_c_drug_nivo = nivolumab_biosimilar_price(base_c_drug_nivo)
 )
 
 cat("=== SCENARIO DEFINITIONS ===\n")

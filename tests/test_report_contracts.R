@@ -342,7 +342,7 @@ source(here::here("R/report_format.R"))
 table5_path <- here::here("outputs/tables/table_5.csv")
 if (exists("po") && file.exists(table5_path)) {
   df_table5 <- read.csv(table5_path, colClasses = "character", check.names = FALSE)
-  wtp <- 51000
+  wtp <- 55000  # base-case WTP of script 02 (#219)
   m_nmb <- as.matrix(po$effect) * wtp - as.matrix(po$cost)
   # Independent calculation, including dampack's equal sharing of ties.
   m_winners <- m_nmb == apply(m_nmb, 1, max)

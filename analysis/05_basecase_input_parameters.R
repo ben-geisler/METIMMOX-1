@@ -51,9 +51,23 @@ for (biomarker in get_biomarkers()) {
   p_pfs[[paste0(biomarker, "_weighted_PFS")]] <- prediction$pfs
 }
 
-# Biomarker diagnostic costs are distinct from routine monitoring costs.
-c_test_CRP <- 16
-c_test_NGS <- 2518
+# Unit costs (issue #219; user decisions of 6 December 2026). Every cost input
+# is valued in 2026 NOK and converted once to euros at the Norges Bank 2026
+# average (11.00 NOK/EUR): data/external/unit_costs.csv holds the tariffs,
+# prices, published costs, consumer price index and exchange rate with their
+# sources, and unit_cost_inputs() (R/unit_costs.R) derives the model inputs.
+# Nothing here is typed: nivolumab is the 2026 maximum price of a 240 mg vial
+# excluding VAT less the assumed 40% hospital discount; FLOX is its drug cost
+# per cycle at the 2026 maximum prices (administration contacts, blood tests
+# and CT scans are costed separately); CT and CRP are the 2026 Helfo refunds
+# divided by the assumed tariff share of 0.40; the blood panel, sequencing and
+# end-of-life costs are inflated from their price years with the CPI; visits
+# are the 2026 ISF unit price x the DRG 906A weight. The second-line table
+# converts at the same rate (checked). Derivation:
+# docs/manuscripts/2_cost_effectiveness/inputs/unit_cost_derivation.md.
+source(here::here("R", "second_line_costs.R"))
+source(here::here("R", "unit_costs.R"))
+unit_cost_data <- unit_cost_inputs(read_unit_costs(), read_second_line_pathway())
 
 # IPD utilities (UTILITY_SOURCE = 0, issue #188): derived in the pipeline from
 # the METIMMOX EQ-5D-5L responses with the EQ5D_VALUE_SET value set, with
@@ -84,38 +98,46 @@ l_params_base <- list(
   u_np = if (UTILITY_SOURCE == 0) ipd_utilities$u_np else 0.73,
   u_p  = if (UTILITY_SOURCE == 0) ipd_utilities$u_p else 0.59,
   
-  # Drug costs
-  # c_drug_nivo: ASSUMPTION, not a published tariff (issue #154). EUR 1,392 per
-  # administration is the assumed Norwegian hospital acquisition cost of one
-  # nivolumab administration in this regimen, already about 40% below list;
-  # eight administrations give about EUR 11,100 per treated patient. (Before
-  # #210 the value was EUR 13,923, ten times the intended price.) Norwegian
-  # hospital prices are set by confidential LIS tender and cannot be cited. The
-  # value is a major cost driver, so it is varied in the one-way DSA (+/-20%)
-  # and in the biosimilar scenario (NIVO_PRICE_BIOSIMILAR in
-  # scenario_analysis.R, one third of the base case) rather than sampled in the
-  # PSA.
-  c_drug_nivo = 1392,   # assumed cost of nivolumab per administration
-  c_drug_FLOX = 427,    # cost of FLOX per administration
-  
-  # Test costs
-  c_test_CT = 386,      # cost of CT scan
-  c_test_blood = 16,    # routine CBC and chemistry monitoring; 8.77 NOKs per parameter except basic chemistry panel which is 4.40 NOKs per parameter;
-  # assuming that this covers 40% of the actual lab costs; 193 Norwegian Krone equals 16,41 Euro
-  c_test_CRP = c_test_CRP, # one-time CRP biomarker test (independent of routine blood monitoring)
-  c_test_NGS = c_test_NGS, # cost of next-generation sequencing (for TMB/BRAF), now updated to reflect Pia's paper
-  
-  # Other costs
-  # Outpatient visits (issue #36): Norwegian DRG (ISF) weight 0.047 for an
-  # outpatient contact times the 2023 somatic-care unit price of NOK 49,484
-  # (EUR 4,541.60), i.e. NOK 2,325.75 = EUR 213.46 per visit. The weight is the
-  # same for every visit type, so the baseline, treatment/surveillance and
-  # progressed-state follow-up visits share one value; the three parameters are kept
-  # separate so that each can be varied on its own. (Before #36: EUR 33, 530
-  # and 33 without a source.)
-  c_other_visit = 213.46,    # outpatient visit (DRG weight 0.047)
-  c_other_baseline = 213.46, # baseline visit (DRG weight 0.047)
-  c_other_follow = 213.46,   # follow-up visit in the progressed state (one every 2.5 months, #207)
+  # Drug costs (EUR 2026 per administration; unit_cost_inputs(), #219)
+  # c_drug_nivo: ASSUMPTION, not a tariff (issues #154, #210, #219). The 2026
+  # maximum price of one 240 mg vial excluding VAT (NOK 30,687) less an
+  # assumed 40% hospital discount: NOK 18,412 per administration. Norwegian
+  # hospital prices are set by confidential LIS tender and cannot be cited. A
+  # major cost driver, varied in the one-way DSA (+/-20%) and in the
+  # biosimilar scenario (nivolumab_biosimilar_price() in scenario_analysis.R,
+  # one third of the base case) rather than sampled in the PSA.
+  c_drug_nivo = unit_cost_data$eur[["c_drug_nivo"]],
+  # c_drug_FLOX: drug cost of one Nordic FLOX cycle (oxaliplatin 85 mg/m2 day
+  # 1, 5-FU 500 mg/m2 and folinic acid 60 mg/m2 days 1-2) at the 2026 maximum
+  # prices, whole vials (formerly EUR 427, not traceable to its citation).
+  c_drug_FLOX = unit_cost_data$eur[["c_drug_FLOX"]],
+
+  # Test costs (EUR 2026)
+  # c_test_CT: Helfo 2026 refund of CT thorax-abdomen-pelvis (category CT4,
+  # NOK 788) / tariff share 0.40 (formerly EUR 386, not traceable).
+  c_test_CT = unit_cost_data$eur[["c_test_CT"]],
+  # c_test_blood: routine blood count and chemistry panel, Helfo 2023 tariff
+  # (8.77 NOK per analysis, 4.40 per basic chemistry analysis) / 0.40 = NOK
+  # 193, inflated with the CPI to 2026.
+  c_test_blood = unit_cost_data$eur[["c_test_blood"]],
+  # c_test_CRP: one CRP analysis for the CRP-guided strategy, Helfo 2026
+  # refund (category MB3, NOK 8.65) / 0.40; the sample is drawn with the
+  # routine panel.
+  c_test_CRP = unit_cost_data$eur[["c_test_CRP"]],
+  # c_test_NGS: TruSight Oncology 500 at Oslo University Hospital (Henkel et
+  # al. 2025: USD 2,944 = NOK 31,628 in 2024), inflated with the CPI to 2026.
+  c_test_NGS = unit_cost_data$eur[["c_test_NGS"]],
+
+  # Other costs (EUR 2026)
+  # Outpatient visits (issues #36, #219): the 2026 ISF unit price for somatic
+  # care (NOK 55,704) x the weight of DRG 906A, outpatient consultation for a
+  # tumour of the digestive tract (0.050): NOK 2,785 per visit. The baseline,
+  # treatment/surveillance and progressed-state follow-up visits share the
+  # value; the three parameters are kept separate so that each can be varied on
+  # its own.
+  c_other_visit = unit_cost_data$eur[["c_other_visit"]],
+  c_other_baseline = unit_cost_data$eur[["c_other_baseline"]],
+  c_other_follow = unit_cost_data$eur[["c_other_follow"]], # one every 2.5 months in the progressed state (#207)
   # Flat post-progression treatment cost per quarter in the progressed state
   # (issue #154). Zero in the base case: since issue #209 second-line therapy
   # is costed once at incident progression from the Norwegian pathway (the
@@ -125,7 +147,11 @@ l_params_base <- list(
   # the Post_progression_cost structural scenario in 09_DSA.R, which replaces
   # the pathway.
   c_other_pp = 0,
-  c_other_last = 13803,     # cost of end-of-life care
+  # End-of-life care: mean total health care cost in the last month before
+  # death of Norwegian colorectal cancer decedents 2009-2013 (Bjornelv et al.
+  # 2020, BMC Health Serv Res, Table S2: NOK 117,777 in 2013), inflated with
+  # the CPI to 2026.
+  c_other_last = unit_cost_data$eur[["c_other_last"]],
   
   # Treatment schedules
   l_nivo = l_nivo,
@@ -207,7 +233,6 @@ rm(later_sequence_data)
 # would give a degenerate beta. calculate_outcomes() charges the expected
 # course cost per progressing patient once per progression
 # (second_line_event_costs()).
-source(here::here("R", "second_line_costs.R"))
 second_line_inputs <- second_line_model_inputs(read_second_line_pathway())
 progression_share <- pfs_progression_share(data_complete)
 for (field in names(second_line_inputs$values)) {

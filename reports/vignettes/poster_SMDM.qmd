@@ -347,7 +347,7 @@ single_draws <- list(
     data = dc, dist_os = dist_for$OS, dist_pfs = dist_for$PFS,
     n_samples = N, seed = 2028L))
 
-NIVO_FACTOR <- NIVO_PRICE_BIOSIMILAR / l_params_base$c_drug_nivo  # biosimilar price (scenario_analysis.R, #210)
+NIVO_FACTOR <- NIVO_BIOSIMILAR_SHARE  # biosimilar price as a share of the base (scenario_analysis.R, #210, #219)
 
 curve <- function(sm, outcome, nd) {
   prediction <- predict(sm[[outcome]]$model, newdata = nd, type = "survival", times = times_c)
@@ -423,7 +423,7 @@ ceac_caption <- sprintf(paste(
   "The standard-of-care curve is the joint model with treatment set to control in both panels, so the panels differ only in the guided-strategy curves.",
   "At EUR %s per QALY (dotted line) the probability of being optimal is: standard of care %s (single) vs %s (joint); CRP-guided %s vs %s; TMB/BRAF-guided %s vs %s.",
   "Survival uncertainty: joint multivariate-normal OS/PFS coefficient draws with paired-bootstrap dependence (n = %d; joint model from the repository sampling cache, single-biomarker models with the same sampler); PFS > OS crossings are capped in PSA mode."),
-  format(NIVO_PRICE_BIOSIMILAR, big.mark = ","), format(WTP, big.mark = ","), pct(panel_single, soc_lab), pct(panel_joint, soc_lab),
+  format(round(nivolumab_biosimilar_price(l_params_base$c_drug_nivo)), big.mark = ","), format(WTP, big.mark = ","), pct(panel_single, soc_lab), pct(panel_joint, soc_lab),
   pct(panel_single, crp_lab), pct(panel_joint, crp_lab), pct(panel_single, tmb_lab), pct(panel_joint, tmb_lab), N)
 ```
 
