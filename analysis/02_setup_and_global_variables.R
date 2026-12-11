@@ -107,6 +107,24 @@ if (!UTILITY_SOURCE %in% c(0, 1)) stop("UTILITY_SOURCE must be 0 (IPD) or 1 (COR
 if (!EQ5D_VALUE_SET %in% c("dk", "uk")) stop("EQ5D_VALUE_SET must be 'dk' or 'uk'.")
 utility_source_label <- if (UTILITY_SOURCE == 0) paste0("ipd_", EQ5D_VALUE_SET) else "correct"
 
+## Perspective switch (issue #220)
+##   "extended"   - extended healthcare perspective of the Norwegian guidelines
+##                  for health technology assessment (base case): healthcare
+##                  costs plus patient and caregiver time and travel costs
+##                  (data/external/patient_costs.csv, R/patient_costs.R).
+##   "healthcare" - healthcare costs only: script 05 adds no patient-cost
+##                  fields to l_params_base. The base case reports this
+##                  perspective as the deterministic `Perspective` scenario;
+##                  the switch is for a full probabilistic run. Its caches
+##                  carry the suffix "_hc", so they never replace the
+##                  base-case caches.
+## Set with options(metimmox.perspective = "healthcare") before sourcing.
+PERSPECTIVE <- getOption("metimmox.perspective", "extended")
+if (!PERSPECTIVE %in% c("extended", "healthcare")) {
+  stop("PERSPECTIVE must be 'extended' or 'healthcare'.")
+}
+if (PERSPECTIVE == "healthcare") utility_source_label <- paste0(utility_source_label, "_hc")
+
 # ===============================================================================
 # SOURCE MODEL CONFIGURATIONS (Single Source of Truth)
 # ===============================================================================

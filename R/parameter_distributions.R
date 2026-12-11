@@ -165,8 +165,31 @@ parameter_distribution_spec <- function() {
     stringsAsFactors = FALSE
   )
 
+  # Patient and caregiver time and travel (issue #220, extended healthcare
+  # perspective). The hours (gamma) and the share of
+  # contacts with a caregiver (beta) are sampled with the standard errors
+  # that script 05 puts in params$psa_se (the table's bounds read as an
+  # approximate 95% interval, an ASSUMPTION; patient_cost_model_inputs()).
+  # The value of an hour of time and the travel expense of a round trip are
+  # values of the DMP unit cost database and fixed in the PSA like a tariff
+  # (#154 rule). Rows come after every earlier row, so the
+  # draws of the earlier parameters are unchanged by their addition.
+  v_patient_sampled <- c("t_patient_trip", "t_patient_FLOX", "t_patient_nivo",
+                         "t_patient_visit", "t_patient_sl", "p_caregiver")
+  v_patient_fixed <- c("c_patient_hour", "c_patient_trip")
+  df_patient_costs <- data.frame(
+    parameter = c(v_patient_sampled, v_patient_fixed),
+    distribution = c(ifelse(grepl("^p_", v_patient_sampled), "beta", "gamma"),
+                     rep(NA_character_, length(v_patient_fixed))),
+    cv = NA_real_,
+    group = "patient_costs",
+    psa = c(rep(TRUE, length(v_patient_sampled)), rep(FALSE, length(v_patient_fixed))),
+    order = 90 + seq_len(length(v_patient_sampled) + length(v_patient_fixed)),
+    stringsAsFactors = FALSE
+  )
+
   df_spec <- rbind(df_fixed_costs, df_other_costs, df_utilities, df_prevalence,
-                   df_later_sequences, df_second_line)
+                   df_later_sequences, df_second_line, df_patient_costs)
   df_spec$derived <- df_spec$distribution %in% "derived"
   # DSA varies marginal prevalences, not individual joint masses. The sampled
   # utility decrement is also excluded because DSA varies state utilities.
@@ -228,14 +251,20 @@ distribution_parameters <- function(mean_value, distribution, cv) {
 #' with some but not all of them keeps the rows, and the missing-parameter
 #' checks of the callers stop.
 #'
+#' The patient_costs rows (issue #220) are dropped likewise for a list
+#' without any patient-cost field (the healthcare perspective, test fixtures,
+#' lists built before the issue; patient_costed()).
+#'
 #' @param spec Parameter specification.
 #' @param params Parameter list.
-#' @return The specification, without the second_line rows when `params` has
-#'   none of their fields.
+#' @return The specification, without the second_line rows and without the
+#'   patient_costs rows when `params` has none of their fields.
 applicable_parameter_spec <- function(spec, params) {
-  v_second_line <- spec$group %in% "second_line"
-  if (any(v_second_line) && !any(spec$parameter[v_second_line] %in% names(params))) {
-    spec <- spec[!v_second_line, , drop = FALSE]
+  for (group in c("second_line", "patient_costs")) {
+    v_group <- spec$group %in% group
+    if (any(v_group) && !any(spec$parameter[v_group] %in% names(params))) {
+      spec <- spec[!v_group, , drop = FALSE]
+    }
   }
   spec
 }
@@ -298,7 +327,7 @@ create_parameter_groups <- function(spec = parameter_distribution_spec()) {
   grouped <- split(spec$parameter, factor(
     spec$group,
     levels = c("drug_costs", "test_costs", "other_costs", "utilities", "prevalence",
-               "later_sequences", "second_line")
+               "later_sequences", "second_line", "patient_costs")
   ))
   grouped <- grouped[lengths(grouped) > 0]
 
@@ -391,9 +420,10 @@ build_dsa_ranges <- function(params, spec = parameter_distribution_spec(),
     stringsAsFactors = FALSE
   )
   v_cost_groups <- c("drug_costs", "test_costs", "other_costs")
-  v_bounded_zero <- spec$group %in% c(v_cost_groups, "prevalence", "later_sequences", "second_line")
+  v_bounded_zero <- spec$group %in% c(v_cost_groups, "prevalence", "later_sequences", "second_line",
+                                      "patient_costs")
   v_bounded_one  <- spec$group %in% c("utilities", "prevalence", "later_sequences") |
-    (spec$group %in% "second_line" & grepl("^p_", spec$parameter))
+    (spec$group %in% c("second_line", "patient_costs") & grepl("^p_", spec$parameter))
   df_ranges$min[v_bounded_zero] <- pmax(df_ranges$min[v_bounded_zero], 0)
   df_ranges$max[v_bounded_one]  <- pmin(df_ranges$max[v_bounded_one], 1)
   # Sourced bounds (issue #209): a parameter listed in params$dsa_bounds (a
@@ -504,6 +534,14 @@ dsa_structural_scenarios <- function(base_dr, base_horizon_years,
     # the scenario also removes the later sequences.
     Second_sequence = list(
       label = "Second treatment sequence at weeks 24-38 and the later sequences (1 = given, 0 = omitted)",
+      unit = "indicator", base = 1, min = 0, max = 1, sides = "min"
+    ),
+    # The base case takes the extended healthcare perspective of the Norwegian
+    # guidelines (issue #220): patient and caregiver time and travel are
+    # costs. The scenario removes them, which gives the healthcare
+    # perspective.
+    Perspective = list(
+      label = "Perspective (1 = extended healthcare, 0 = healthcare: no patient and caregiver costs)",
       unit = "indicator", base = 1, min = 0, max = 1, sides = "min"
     )
   )
@@ -738,6 +776,20 @@ drop_second_line_therapy <- function(p) {
   p
 }
 
+#' Switch off the patient and caregiver costs (issue #220)
+#'
+#' Sets the value of time and the travel expense to 0, which makes every
+#' element of patient_cost_per_event() zero exactly: the healthcare
+#' perspective. A list without patient-cost fields is returned unchanged.
+#'
+#' @param p Parameter list.
+#' @return p with `c_patient_hour = 0` and `c_patient_trip = 0` where the
+#'   fields exist.
+drop_patient_costs <- function(p) {
+  for (nm in intersect(c("c_patient_hour", "c_patient_trip"), names(p))) p[[nm]] <- 0
+  p
+}
+
 #' Apply one endpoint of a structural scenario to a parameter list
 #'
 #' @param scenario_name Name of an entry of dsa_structural_scenarios().
@@ -770,6 +822,8 @@ apply_structural_scenario <- function(scenario_name, value, base_params,
     if (value == 0) p <- drop_second_line_therapy(p)
   } else if (scenario_name == "Second_sequence") {
     if (value == 0) p <- drop_second_sequence(p)
+  } else if (scenario_name == "Perspective") {
+    if (value == 0) p <- drop_patient_costs(p)
   } else {
     stop("Unknown structural scenario: ", scenario_name)
   }
@@ -791,6 +845,8 @@ structural_scenario_label <- function(scenario_name, value) {
       "Second-line therapy costed",
     Second_sequence = if (value == 0) "Second and later treatment sequences omitted" else
       "Second and later treatment sequences given",
+    Perspective = if (value == 0) "Healthcare perspective (no patient and caregiver costs)" else
+      "Extended healthcare perspective",
     paste(scenario_name, value)
   )
 }

@@ -118,8 +118,8 @@ table_1 <- data.frame(
     rep("Biomarker prevalences", 2),
     rep("Health-state utilities", 2),
     rep("Treatment costs (€)", 4),
-    rep("Other costs (€)", 3),
-    rep("Structural parameters", 4)
+    rep("Other costs (€)", 5),
+    rep("Structural parameters", 5)
   ),
   Parameter = c(
     "CRP-positive (week 4, < 5 mg/L)",
@@ -133,10 +133,13 @@ table_1 <- data.frame(
     "CT scan (monitoring)",
     "End-of-life",
     "Second-line therapy (per progressing patient)",
+    "Patient and caregiver time, per hour",
+    "Patient travel, per round trip",
     "Discount rate (costs and QALYs)",
     "Time horizon",
     "Flat post-progression cost per quarter (instead of second line)",
-    "Second and later treatment sequences"
+    "Second and later treatment sequences",
+    "Perspective"
   ),
   Base_case = c(
     fmt_prob(l_params_base$p_crp),
@@ -150,10 +153,13 @@ table_1 <- data.frame(
     sprintf("€%s", fmt_cost(l_params_base$c_test_CT)),
     sprintf("€%s", fmt_cost(l_params_base$c_other_last)),
     sprintf("€%s", fmt_cost(second_line_summary["base", "per_progressing"])),
+    sprintf("€%.2f", l_params_base$c_patient_hour),
+    sprintf("€%s", fmt_cost(l_params_base$c_patient_trip)),
     fmt_pct(dr),
     sprintf("%g years", time_horizon / 52),
     sprintf("€%s", fmt_cost(l_params_base$c_other_pp)),
-    "Given to all progression-free patients"
+    "Given to all progression-free patients",
+    "Extended healthcare"
   ),
   Range = c(
     dsa_range("p_crp", fmt_prob),
@@ -168,15 +174,20 @@ table_1 <- data.frame(
     dsa_range("c_other_last", fmt_cost),
     sprintf("€%s–€%s", fmt_cost(second_line_summary["low", "per_progressing"]),
             fmt_cost(second_line_summary["high", "per_progressing"])),
+    dsa_range("c_patient_hour", function(x) sprintf("%.2f", x)),
+    dsa_range("c_patient_trip", fmt_cost),
     scenario_range("Discount_rate", fmt_pct),
     paste(scenario_range("Time_horizon", fmt_yr), "years"),
     scenario_range("Post_progression_cost", function(x) sprintf("€%s", fmt_cost(x))),
-    "Given–omitted"
+    "Given–omitted",
+    "Extended healthcare–healthcare"
   ),
   Range_type = c(
     rep("One-way DSA (±20%)", 10),
     "Pathway extremes",
-    rep("Structural scenario", 4)
+    "One-way DSA (±20%)",
+    "Sourced bounds",
+    rep("Structural scenario", 5)
   ),
   Distribution = c(
     psa_dist("p_crp"), psa_dist("p_tmb_braf"),
@@ -185,7 +196,8 @@ table_1 <- data.frame(
     psa_dist("c_test_CRP"), psa_dist("c_test_NGS"),
     psa_dist("c_test_CT"), psa_dist("c_other_last"),
     "Shares beta, cycles gamma",
-    "Fixed", "Fixed", "Fixed", "Fixed"
+    psa_dist("c_patient_hour"), psa_dist("c_patient_trip"),
+    "Fixed", "Fixed", "Fixed", "Fixed", "Fixed"
   ),
   Source = c(
     "METIMMOX", "METIMMOX",
@@ -193,7 +205,8 @@ table_1 <- data.frame(
     "DMP 2026 maximum price; assumed discount", "DMP 2026 maximum prices", "Helfo 2026 tariff",
     "Henkel et al. 2025", "Helfo 2026 tariff", "Bjørnelv et al. 2020",
     "Norwegian guideline; pivotal trials; DMP prices",
-    "NoMA guidelines", "Assumption", "Assumption", "METIMMOX protocol"
+    "DMP unit cost database", "DMP unit cost database",
+    "NoMA guidelines", "Assumption", "Assumption", "METIMMOX protocol", "DMP guidelines, section 12.5"
   ),
   Notes = c(
     prev_ci_note(k_crp, n_crp),
@@ -211,10 +224,21 @@ table_1 <- data.frame(
     "",
     sprintf("Charged once at incident progression; %d of %d PFS events are progressions",
             second_line_share$n_progression, second_line_share$n_events),
+    sprintf(paste("Net wage per hour (value of leisure time), 2024 value inflated to 2026; travel and hospital hours of",
+                  "every contact (%g hours per FLOX administration over two days, %g per nivolumab administration,",
+                  "%g per other visit, %g per second-line contact; sampled); a caregiver at a share of %g of the",
+                  "contacts (assumption, sampled)"),
+            l_params_base$t_patient_FLOX, l_params_base$t_patient_nivo, l_params_base$t_patient_visit,
+            l_params_base$t_patient_sl, l_params_base$p_caregiver),
+    sprintf(paste("Twice the cost of a requisitioned patient trip, 2024 value inflated to 2026; one round trip per",
+                  "outpatient contact; %g hours of travel time per round trip (assumption, sampled); range from trips",
+                  "without requisition to the database value plus the patient's co-payment"),
+            l_params_base$t_patient_trip),
     "Varied in deterministic scenarios only",
     "Varied in deterministic scenarios only",
     "Zero in the base case; the scenario replaces the second-line pathway",
-    "Base case gives the second sequence to every progression-free patient at weeks 24-38 and the third and fourth to the trial's share of patients by arm (issue #208); omitting the second omits the later ones"
+    "Base case gives the second sequence to every progression-free patient at weeks 24-38 and the third and fourth to the trial's share of patients by arm (issue #208); omitting the second omits the later ones",
+    "Patient and caregiver time and travel are costs (issue #220); the scenario removes them"
   ),
   stringsAsFactors = FALSE
 )

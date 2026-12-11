@@ -97,6 +97,16 @@ for (iss in paired_issues) {
            ": baseline vs fixed"),
     iss, "baseline", iss, "fixed")
 }
+# Issues whose baseline is the fixed snapshot of an earlier issue (the same
+# model state, no snapshot of their own). #220: the fixed snapshot of #219
+# (user decision of 11 December 2026; a baseline taken on a machine with
+# older caches carried a stale EVPPI block and was not kept).
+BASELINE_FROM_EARLIER_FIX <- c("220" = "219")
+for (iss in names(BASELINE_FROM_EARLIER_FIX)) {
+  comparisons[[length(comparisons) + 1]] <- make_comparison(
+    paste0("Issue ", iss, ": issue ", BASELINE_FROM_EARLIER_FIX[[iss]], " fixed vs fixed"),
+    BASELINE_FROM_EARLIER_FIX[[iss]], "fixed", iss, "fixed")
+}
 # Cumulative: earliest baseline -> latest fixed (only when >1 paired issue).
 if (length(paired_issues) > 1) {
   # Issue numbers do not encode implementation order (#159 follows #166).
@@ -497,4 +507,4 @@ ratio_list216 <- function(before, after, ids = cmp216$strategies[-1]) {
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 5.2
+**Report version:** 5.3

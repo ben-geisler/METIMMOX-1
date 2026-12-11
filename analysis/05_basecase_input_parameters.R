@@ -249,3 +249,30 @@ l_params_base$dsa_bounds <- data.frame(
   max = c(progression_share$upper, unname(second_line_inputs$upper[v_ranged])),
   stringsAsFactors = FALSE)
 rm(field, v_ranged)
+
+# Patient and caregiver time and travel (issue #220; user decision of 11
+# December 2026: the extended healthcare perspective of the Norwegian
+# guidelines for health technology assessment is the base case). The table
+# data/external/patient_costs.csv (R/patient_costs.R) gives the value of an
+# hour of time and the travel expense of a round trip (DMP unit cost
+# database, inflated to 2026 NOK and converted like every other cost), the
+# travel and hospital hours per kind of contact and the share of contacts
+# with a caregiver. calculate_outcomes() charges them on the contacts the
+# model already counts (patient_event_costs()). Under the healthcare
+# perspective (PERSPECTIVE, script 02) no field is added and the model costs
+# none.
+if (PERSPECTIVE == "extended") {
+  source(here::here("R", "patient_costs.R"))
+  patient_cost_data <- patient_cost_model_inputs(read_patient_costs(), read_unit_costs())
+  for (field in names(patient_cost_data$values)) {
+    l_params_base[[field]] <- unname(patient_cost_data$values[[field]])
+  }
+  l_params_base$psa_se <- c(l_params_base$psa_se, patient_cost_data$se)
+  v_ranged <- !is.na(patient_cost_data$lower)
+  l_params_base$dsa_bounds <- rbind(l_params_base$dsa_bounds, data.frame(
+    pars = names(patient_cost_data$lower)[v_ranged],
+    min = unname(patient_cost_data$lower[v_ranged]),
+    max = unname(patient_cost_data$upper[v_ranged]),
+    stringsAsFactors = FALSE))
+  rm(field, v_ranged, patient_cost_data)
+}

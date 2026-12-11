@@ -35,7 +35,7 @@ source(here::here("R/report_setup.R"))
 setup_report(
   sources = c("02", "03", "04", "05"),
   funs = c("report_format", "model_fun", "calculate_outcomes", "cea_helpers",
-           "crp_week4_estimand"),
+           "crp_week4_estimand", "patient_costs"),
   set_theme = FALSE
 )
 
@@ -353,6 +353,127 @@ Once a patient has progressed, the model also charges the follow-up visit (`c_ot
 
 The second-line course and the third and fourth treatment sequences (issue #208, below) are costed separately and do not overlap: a later sequence reintroduces the first-line regimen (FLOX, or FLOX + nivolumab) and belongs to the first-line strategy, including the sequences the trial started on progression during a treatment break, whereas the second-line course follows the failure of first-line treatment. The timing is approximate: the later sequences are placed at the trial's observed start weeks, independent of the health state, and the second-line course at the modeled incident progression.
 
+## Patient and caregiver costs (extended healthcare perspective)
+
+```{r patient-costs}
+pt_on <- patient_costed(l_params_base)
+if (pt_on) {
+  pt_inputs <- patient_cost_model_inputs(read_patient_costs(), read_unit_costs())
+  pt_event <- patient_cost_per_event(l_params_base)
+  pt_spec <- parameter_distribution_spec()
+  pt_spec <- pt_spec[pt_spec$group == "patient_costs", , drop = FALSE]
+  pt_ranges <- build_dsa_ranges(l_params_base, parameter_distribution_spec(), mult = DSA_mult)
+  pt_ranges <- pt_ranges[match(pt_spec$parameter, pt_ranges$pars), ]
+  pt_sourced <- pt_spec$parameter %in% l_params_base$dsa_bounds$pars
+  if (!isTRUE(all.equal(unlist(l_params_base[PATIENT_COST_MODEL_PARAMETERS]),
+                        pt_inputs$values[PATIENT_COST_MODEL_PARAMETERS], tolerance = 1e-12))) {
+    stop("The patient-cost fields of l_params_base differ from the patient-cost table.")
+  }
+  fmt_pt <- function(par, x) if (startsWith(par, "c_")) sprintf("EUR %.2f", x) else sprintf("%.2f", x)
+  pt_dist <- function(i) {
+    if (!pt_spec$psa[i]) return("Fixed")
+    sprintf("%s (SE %.3f)", pt_spec$distribution[i], l_params_base$psa_se[[pt_spec$parameter[i]]])
+  }
+  pt_description <- c(
+    c_patient_hour = "Value of an hour of patient or caregiver time",
+    c_patient_trip = "Travel expense per round trip",
+    t_patient_trip = "Travel hours per round trip",
+    t_patient_FLOX = "Hospital hours per FLOX administration (two days)",
+    t_patient_nivo = "Hospital hours per nivolumab administration",
+    t_patient_visit = "Hospital hours per visit without administration",
+    t_patient_sl = "Hospital hours per second-line contact",
+    p_caregiver = "Share of contacts with a caregiver")
+  pt_table <- data.frame(
+    Parameter = unname(pt_description[pt_spec$parameter]),
+    Symbol = pt_spec$parameter,
+    Base_Case = mapply(fmt_pt, pt_spec$parameter, unlist(l_params_base[pt_spec$parameter])),
+    DSA_Low = mapply(fmt_pt, pt_spec$parameter, pt_ranges$min),
+    DSA_High = mapply(fmt_pt, pt_spec$parameter, pt_ranges$max),
+    DSA_Source = ifelse(pt_sourced, "Table bounds", sprintf("+/-%d%%", round(100 * DSA_mult))),
+    PSA = vapply(seq_len(nrow(pt_spec)), pt_dist, character(1)),
+    stringsAsFactors = FALSE, row.names = NULL)
+  pt_base <- model_fun(l_params_base)
+  pt_health <- model_fun(drop_patient_costs(l_params_base))
+  pt_by_strategy <- data.frame(
+    Strategy = strategy_label(pt_base$Strategy),
+    Healthcare = fmt_eur(pt_health$Cost),
+    Patient = fmt_eur(pt_base$Cost - pt_health$Cost),
+    Extended = fmt_eur(pt_base$Cost),
+    stringsAsFactors = FALSE)
+}
+```
+
+`r if (!pt_on) "This run takes the **healthcare perspective** (the option metimmox.perspective is set to healthcare): patient and caregiver costs are not counted, and the rest of this section does not apply."`
+
+```{r patient-costs-text, eval=pt_on, results='asis'}
+cat(sprintf(paste0(
+  "Since issue #220 the base case takes the **extended healthcare perspective** of the Norwegian guidelines for ",
+  "health technology assessment (Norwegian Medical Products Agency, submission guidelines, section 12.5): besides ",
+  "the costs of the health service, the time that patients and accompanying caregivers spend on treatment and ",
+  "travel and the travel expense are costs. Productivity changes, unrelated health-service costs, taxes and ",
+  "transfer payments are not counted. The sourced table `data/external/patient_costs.csv` gives the inputs.\n\n",
+  "An hour of patient or caregiver time is valued at the net wage per hour, the value of leisure time of the ",
+  "agency's unit cost database (NOK %s in 2026 kroner, %s), for every patient whatever their employment; waiting ",
+  "time counts. A round trip to the hospital costs %s (twice the database's cost of a requisitioned patient ",
+  "trip) and takes %.1f hours (an **assumption**). A caregiver accompanies the patient at a share of %.2f of the ",
+  "contacts (an **assumption**) and spends the same travel and hospital time; the caregiver travels with the ",
+  "patient, so there is no second travel expense. Hours at the hospital are %.1f per FLOX administration over ",
+  "its two days (Oslo University Hospital's patient information), %.1f per nivolumab administration, %.1f per ",
+  "visit without an administration and %.1f per second-line contact (assumptions, to be confirmed by the trial ",
+  "team).\n\n",
+  "The costs are charged on the contacts the model already counts (`patient_event_costs()`): **%s per FLOX ",
+  "administration** (two trips), **%s per nivolumab administration**, **%s per visit without an administration** ",
+  "(the baseline visit, a CT scan with consultation, the progressed-state follow-up every 2.5 months) and %s per ",
+  "second-line contact. They follow the health-service costs they accompany: scheduled contacts times ",
+  "progression-free occupancy, the administrations of the third and fourth sequences per patient assigned, ",
+  "follow-up contacts per patient-year of progressed occupancy and the second-line contacts (share treated x ",
+  "contacts per cycle x cycles) at incident progression. The week-4 CRP sample is drawn at a scheduled contact and ",
+  "sequencing uses archived tissue, so the biomarker tests add no patient cost; no patient or caregiver cost is ",
+  "attached to end-of-life care, and informal care at home is not counted.\n\n",
+  "In the PSA the hours are gamma and the caregiver share beta distributed, with standard errors that read the ",
+  "table's bounds as an approximate 95%% interval (an **assumption**); the value of time and the travel expense ",
+  "are published unit costs and fixed, like the other unit prices. The sampled parameters form the EVPPI group ",
+  "\"Patient and caregiver costs\". The structural scenario `Perspective` removes these costs and gives the ",
+  "healthcare perspective.\n"),
+  format(round(pt_inputs$nok[["c_patient_hour"]], 2), nsmall = 2), sprintf("EUR %.2f", l_params_base$c_patient_hour),
+  sprintf("EUR %.2f", l_params_base$c_patient_trip), l_params_base$t_patient_trip, l_params_base$p_caregiver,
+  l_params_base$t_patient_FLOX, l_params_base$t_patient_nivo, l_params_base$t_patient_visit,
+  l_params_base$t_patient_sl,
+  fmt_eur(pt_event[["FLOX"]]), fmt_eur(pt_event[["nivolumab"]]), fmt_eur(pt_event[["visit"]]),
+  fmt_eur(pt_event[["second_line"]])))
+```
+
+```{r patient-costs-table, eval=pt_on}
+knitr::kable(
+  pt_table,
+  booktabs = TRUE,
+  row.names = FALSE,
+  align = c("l", "l", "r", "r", "r", "l", "l"),
+  col.names = c("Parameter", "Symbol", "Base Case", "DSA Low", "DSA High", "DSA range", "PSA"),
+  caption = "Patient and caregiver cost inputs"
+) %>%
+  tbl_style(latex_options = c("HOLD_position"), font_size = 8) %>%
+  tbl_column_spec(1, width = "4.4cm") %>%
+  tbl_column_spec(2, width = "2.2cm") %>%
+  tbl_column_spec(3, width = "1.5cm") %>%
+  tbl_column_spec(4, width = "1.5cm") %>%
+  tbl_column_spec(5, width = "1.5cm") %>%
+  tbl_column_spec(6, width = "1.7cm") %>%
+  tbl_column_spec(7, width = "2.2cm")
+```
+
+```{r patient-costs-strategy, eval=pt_on}
+knitr::kable(
+  pt_by_strategy,
+  booktabs = TRUE,
+  row.names = FALSE,
+  align = c("l", "r", "r", "r"),
+  col.names = c("Strategy", "Healthcare costs", "Patient and caregiver costs", "Total (extended perspective)"),
+  caption = "Deterministic discounted costs per patient by perspective"
+) %>%
+  tbl_style(latex_options = c("HOLD_position"))
+```
+
 ## Second treatment sequence
 
 The treatment schedules give a second eight-cycle sequence at weeks 24-38 to **every patient still progression-free** at that point, in both arms. In METIMMOX the second sequence was started on progression during the treatment break, so the model charges second-sequence drug and visit costs to progression-free patients who would not have been re-treated. A partitioned survival model has no on-treatment substate, so re-treatment cannot be triggered on progression without restructuring the model; the assumption is instead bounded by a structural scenario that removes the second sequence entirely while holding survival at the trial estimate, giving a cost-side bound. The scenario also removes the third and fourth sequences, which presuppose a second.
@@ -480,9 +601,18 @@ trace <- rbind(
              Function = "second_line_cost_per_progression()",
              Step = "Drug cost per second-line cycle of each backbone and biologic (doses, patient size and list prices of the pathway table)."),
   data.frame(Field = "psa_se", Function = "create_parameter_distributions()",
-             Step = "Not read by model_fun(); standard errors of the sampled second-line parameters, which have no spec CV."),
+             Step = "Not read by model_fun(); standard errors of the sampled second-line and patient-cost parameters, which have no spec CV."),
   data.frame(Field = "dsa_bounds", Function = "build_dsa_ranges()",
-             Step = "Not read by model_fun(); sourced one-way bounds of the second-line parameters that replace +/- DSA_mult."),
+             Step = "Not read by model_fun(); sourced one-way bounds of the second-line and patient-cost parameters that replace +/- DSA_mult."),
+  if (patient_costed(l_params_base)) rbind(
+    data.frame(Field = c("c_patient_hour", "p_caregiver"), Function = "patient_cost_per_event()",
+               Step = c("Value of an hour of patient or caregiver time (issue #220, extended healthcare perspective): prices the travel and hospital hours of every contact.",
+                        "Share of contacts with an accompanying caregiver, whose hours are valued like the patient's.")),
+    data.frame(Field = c("c_patient_trip", "t_patient_trip"), Function = "patient_cost_per_event()",
+               Step = "Travel expense and travel hours of one round trip to the hospital: one trip per outpatient contact (two per FLOX administration)."),
+    data.frame(Field = c("t_patient_FLOX", "t_patient_nivo", "t_patient_visit", "t_patient_sl"),
+               Function = "patient_cost_per_event(), patient_event_costs()",
+               Step = "Hospital hours per FLOX administration (both days), nivolumab administration, visit without an administration (baseline, CT scan, progressed-state follow-up) and second-line contact; charged on the contacts the model counts.")),
   data.frame(Field = "c_other_last", Function = "calculate_outcomes()",
              Step = "End-of-life cost charged on each interval's increase in dead occupancy."),
   data.frame(Field = c("l_nivo", "l_FLOX_exp", "l_FLOX_control", "l_CT", "l_blood", "l_visit"),
@@ -549,4 +679,4 @@ knitr::kable(
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 5.4
+**Report version:** 5.5

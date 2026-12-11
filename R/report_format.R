@@ -56,6 +56,7 @@ evppi_group_label <- function(x) {
     prevalence = "Biomarker prevalence",
     later_sequences = "Later treatment sequences",
     second_line = "Second-line therapy",
+    patient_costs = "Patient and caregiver costs",
     stats::setNames(paste0(biomarker_label(v_biomarkers), "-treatment interaction"),
                     paste0("interaction_", v_biomarkers)),
     interaction_all = "Biomarker-treatment interaction"

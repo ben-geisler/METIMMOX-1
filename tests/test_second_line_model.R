@@ -241,8 +241,15 @@ if (!file.exists("data/tidy/METIMMOX.rds") || !file.exists(SECOND_LINE_PATHWAY_P
   # Control: the cost increase is the discounted second-line cost of its PFS curve.
   v_dw_live <- discount_weights(l_params_base, time_horizon + 1)$cost
   v_pfs_control <- l_params_base$p_pfs[[paste0(get_control_strategy(), "_PFS")]]
+  # Under the extended healthcare perspective (#220) each second-line contact
+  # also carries the patient and caregiver cost, which goes with the pathway.
+  patient_second_line <- if (patient_costed(l_params_base)) {
+    second_line_cost_per_progression(l_params_base, contacts_only = TRUE) *
+      patient_cost_per_event(l_params_base)[["second_line"]]
+  } else 0
   expected_control <- sum(c(0, -diff(v_pfs_control)) * v_dw_live) *
-    l_params_base$p_pfs_progression * second_line_cost_per_progression(l_params_base)
+    l_params_base$p_pfs_progression *
+    (second_line_cost_per_progression(l_params_base) + patient_second_line)
   expect_near(df_base$Cost[df_base$Strategy == get_control_strategy()] -
                 df_off$Cost[df_off$Strategy == get_control_strategy()], expected_control, tol = 1e-9)
   cat(sprintf("PASS (live): progression share %d/%d, EUR %.0f per progressing patient, control +EUR %.0f\n",

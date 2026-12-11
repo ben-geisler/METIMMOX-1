@@ -143,7 +143,8 @@ stopifnot(
 scen <- dsa_structural_scenarios(base_dr = 0.04, base_horizon_years = 10)
 stopifnot(
   setequal(names(scen), c("Discount_rate", "Time_horizon", "Post_progression_cost",
-                          "Second_line_therapy", "Second_sequence")),
+                          "Second_line_therapy", "Second_sequence", "Perspective")),
+  identical(structural_scenario_sides(scen$Perspective), "min"),
   identical(structural_scenario_sides(scen$Discount_rate), c("min", "max")),
   identical(structural_scenario_sides(scen$Post_progression_cost), "max"),
   identical(structural_scenario_sides(scen$Second_line_therapy), "min"),

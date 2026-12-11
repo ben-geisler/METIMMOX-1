@@ -355,6 +355,8 @@ Three scope decisions bound the interpretation of these results (issue #154).
 
 **Nivolumab price is an assumption.** The base-case price per administration is an assumed Norwegian hospital acquisition cost rather than a citable tariff, because Norwegian hospital prices are set by confidential LIS tender. It is the largest unit-price driver; the biosimilar scenario and the one-way analysis show how the conclusions move with it.
 
+**Perspective.** `r if (patient_costed(l_params_base)) paste0("The analysis takes the extended healthcare perspective of the Norwegian guidelines for health technology assessment (issue #220): the time that patients and accompanying caregivers spend on treatment and travel and the travel expense are costs (", fmt_eur(patient_cost_per_event(l_params_base)[["FLOX"]]), " per FLOX administration, ", fmt_eur(patient_cost_per_event(l_params_base)[["nivolumab"]]), " per nivolumab administration). Travel time, the hours at the hospital other than for FLOX and the share of contacts with a caregiver are assumptions, sampled in the PSA and varied in the one-way analysis; the healthcare perspective is a structural scenario of the one-way sensitivity report. Productivity losses and informal care at home are not counted.") else "This run takes the healthcare perspective: patient and caregiver costs are not counted."`
+
 Adverse-event costs and disutilities remain outside the modeled scope, as described in the project documentation.
 
 ```{r extrapolation-check, include=FALSE}
@@ -388,4 +390,4 @@ os5_iv <- benchmark_model_interval(soc_os_draws, list(measure = "survival", time
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 5.4
+**Report version:** 5.5

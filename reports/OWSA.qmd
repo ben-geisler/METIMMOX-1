@@ -212,6 +212,8 @@ The discount rate (applied to costs and QALYs together), the model time horizon,
 
 Three of the scenarios test scope assumptions rather than parameter values. Since issue #209 the base case costs **second-line therapy** from the Norwegian pathway, once at incident progression (`r fmt_eur(second_line_cost_per_progression(l_params_base))` per progressing patient). One scenario switches this cost off (the base case before #209); another replaces it with the former flat EUR `r format(dsa_scenarios$Post_progression_cost$max, big.mark = ",")` per quarter of progressed occupancy, which ties the cost to post-progression survival instead of to the number and timing of progressions. The base case also gives a **second treatment sequence at weeks 24–38** to every patient still progression-free at that point, whereas METIMMOX re-treated on progression during the treatment break; the scenario removes the second sequence entirely while holding survival at the trial estimate, so it bounds the cost side of that assumption only.
 
+The base case takes the **extended healthcare perspective** of the Norwegian guidelines (issue #220): patient and caregiver time and travel are costs. The perspective scenario removes them, which gives the healthcare perspective.
+
 Unit drug and test costs are fixed in the PSA (issue #154) because they are published tariffs or assumed list prices rather than quantities a study could resolve; their influence is quantified in the one-way analysis above, not in the value-of-information results.
 
 ```{r structural-scenarios}
@@ -230,6 +232,9 @@ if (any(scenario_rows$Parameter != "base_case")) {
     }
     if (parameter == "Second_line_therapy") {
       return(if (param_value == 0) "Second line not costed" else "Second line costed")
+    }
+    if (parameter == "Perspective") {
+      return(if (param_value == 0) "Healthcare perspective" else "Extended healthcare perspective")
     }
     if (parameter == "Second_sequence") {
       return(if (param_value == 0) "No second or later treatment sequence" else
@@ -282,4 +287,4 @@ The tornado plots and rankings show which parameters drive uncertainty in NMB fo
 
 **Report completed on:** `r Sys.Date()`\
 **Repository:** ben-geisler/METIMMOX-1\
-**Report version:** 4.7
+**Report version:** 4.8

@@ -298,6 +298,11 @@ pre_decision_outcomes <- function(params, decision_week = 4,
     v_scheduled <- (o$drug_costs + o$test_costs + o$visit_costs + o$later_sequence_costs) * weights$cost
     v_flows <- (o$follow_up_costs + o$progressed_imaging_costs +
                o$post_progression_costs) * weights$cost
+    # Patient and caregiver costs (#220) accrue on scheduled contacts, on
+    # progressed-state follow-up and at progression; they are counted with
+    # the scheduled costs, the largest part (an approximation for the
+    # pre-dose split only; the total is exact).
+    v_scheduled <- v_scheduled + o$patient_costs * weights$cost
     v_events_cost <- (o$end_life_costs + o$second_line_costs) * weights$cost
     c(qalys_pre = sum(o$qalys_discounted * v_flow_share),
       cost_pre = sum(v_scheduled[v_before]) + sum(v_flows * v_flow_share) + sum(v_events_cost[v_events]),

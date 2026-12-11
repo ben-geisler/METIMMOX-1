@@ -112,7 +112,16 @@ parameter_labels <- c(
   c_sl_drug_FOLFIRI = "Second line: FOLFIRI drug cost",
   c_sl_drug_FLIRI = "Second line: FLIRI drug cost",
   c_sl_drug_bevacizumab = "Second line: bevacizumab drug cost",
-  c_sl_drug_panitumumab = "Second line: panitumumab drug cost"
+  c_sl_drug_panitumumab = "Second line: panitumumab drug cost",
+  # Patient and caregiver costs (issue #220)
+  c_patient_hour = "Patient time: value per hour",
+  c_patient_trip = "Patient travel: cost per round trip",
+  t_patient_trip = "Patient travel: hours per round trip",
+  t_patient_FLOX = "Patient time: hours per FLOX administration",
+  t_patient_nivo = "Patient time: hours per nivolumab administration",
+  t_patient_visit = "Patient time: hours per visit",
+  t_patient_sl = "Patient time: hours per second-line contact",
+  p_caregiver = "Share of contacts with a caregiver"
 )
 
 tornado_wide$Label <- unname(parameter_labels[tornado_wide$Parameter])

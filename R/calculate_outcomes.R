@@ -198,7 +198,10 @@ later_sequence_resource_use <- function(params, arm, n_points) {
 #' nivolumab price in the drug cost, so they are exactly the slope of the cost
 #' in that price. Second-line therapy (#209) is charged at incident
 #' progression by second_line_event_costs() and returned as
-#' `second_line_costs`.
+#' `second_line_costs`. Patient and caregiver time and travel costs of the
+#' extended healthcare perspective (#220) are charged on the same contact
+#' counts by patient_event_costs() and returned as `patient_costs`; they are
+#' part of the total.
 #'
 #' @param params Parameter list (utilities, unit costs, schedules).
 #' @param p_pf,p_p,p_d Progression-free, progressed and dead occupancy.
@@ -211,7 +214,8 @@ later_sequence_resource_use <- function(params, arm, n_points) {
 #' @return List of per-time-point vectors (QALYs, costs, `ly_undiscounted`,
 #'   `ly_discounted`, `nivo_administrations`, `visit_contacts`: scheduled
 #'   outpatient contacts per point before occupancy weighting,
-#'   `later_sequence_costs`) and the totals
+#'   `later_sequence_costs`, `patient_costs`: patient and caregiver costs,
+#'   zero for a list without patient-cost fields) and the totals
 #'   `qalys_total`,
 #'   `costs_total`, `ly_disc_total`, `ly_undisc_total` and
 #'   `nivo_administrations_total` (discounted).
@@ -325,6 +329,14 @@ calculate_outcomes <- function(params, p_pf, p_p, p_d, treatment_type, biomarker
   # times the progression share of PFS events) and discounted then.
   v_second_line_costs <- second_line_event_costs(p_pf, params)
 
+  # Patient and caregiver time and travel (issue #220, extended healthcare
+  # perspective): charged on the contacts counted above. Zero for a list
+  # without patient-cost fields (patient_costed()).
+  v_patient_costs <- patient_event_costs(
+    params, p_pf = p_pf, l_FLOX = l_FLOX_regimen,
+    l_nivo = if (treatment_type == "experimental") l_nivo else rep(0, n_cycles),
+    l_visit = l_visit, later = later, v_progressed_monitoring = v_progressed_monitoring)
+
   # End-of-life costs: one-time cost applied when patients transition to death
   # At t=0: no deaths yet (everyone starts alive)
   # At t>0: incremental deaths from previous time point
@@ -336,7 +348,7 @@ calculate_outcomes <- function(params, p_pf, p_p, p_d, treatment_type, biomarker
   # Total costs
   v_total_costs_undiscounted <- v_drug_costs + v_test_costs + v_visit_costs +
     v_follow_up_costs + v_progressed_imaging_costs + v_post_progression_costs +
-    v_second_line_costs + v_end_life_costs + v_later_sequence_costs
+    v_second_line_costs + v_end_life_costs + v_later_sequence_costs + v_patient_costs
   v_total_costs_discounted <- v_total_costs_undiscounted * v_dw_c
   costs_total <- sum(v_total_costs_discounted)
   
@@ -356,6 +368,7 @@ calculate_outcomes <- function(params, p_pf, p_p, p_d, treatment_type, biomarker
     second_line_costs = v_second_line_costs,
     end_life_costs = v_end_life_costs,
     later_sequence_costs = v_later_sequence_costs,
+    patient_costs = v_patient_costs,
     total_costs_undiscounted = v_total_costs_undiscounted,
     total_costs_discounted = v_total_costs_discounted,
     costs_total = costs_total,
@@ -494,8 +507,13 @@ second_line_costed <- function(params) {
 #'
 #' @param params Parameter list with SECOND_LINE_MODEL_PARAMETERS,
 #'   `c_other_visit` and `c_test_blood`.
+#' @param contacts_only TRUE returns the expected number of outpatient
+#'   contacts per progressing patient instead of the cost (share treated x
+#'   mean contacts per cycle over the backbones x mean cycles over the
+#'   biologics; backbone and biologic are independent), the count that the
+#'   patient costs of issue #220 are charged on.
 #' @return Numeric scalar.
-second_line_cost_per_progression <- function(params) {
+second_line_cost_per_progression <- function(params, contacts_only = FALSE) {
   v_fields <- c(setdiff(SECOND_LINE_MODEL_PARAMETERS, "p_pfs_progression"), "c_other_visit", "c_test_blood")
   for (field in v_fields) {
     x <- params[[field]]
@@ -512,6 +530,11 @@ second_line_cost_per_progression <- function(params) {
   v_cycles <- c(none = params$n_sl_cycles_none, bevacizumab = params$n_sl_cycles_bevacizumab,
                 panitumumab = params$n_sl_cycles_panitumumab)
   v_backbone_share <- c(FOLFIRI = params$p_sl_folfiri, FLIRI = 1 - params$p_sl_folfiri)
+  if (contacts_only) {
+    v_backbone_contacts <- c(FOLFIRI = params$n_sl_contacts_FOLFIRI, FLIRI = params$n_sl_contacts_FLIRI)
+    return(params$p_sl_treated * sum(v_backbone_share * v_backbone_contacts) *
+             sum(v_biologic_share * v_cycles))
+  }
   v_backbone_cycle <- c(
     FOLFIRI = params$c_sl_drug_FOLFIRI + params$n_sl_contacts_FOLFIRI * params$c_other_visit,
     FLIRI = params$c_sl_drug_FLIRI + params$n_sl_contacts_FLIRI * params$c_other_visit) +
@@ -543,4 +566,114 @@ second_line_event_costs <- function(p_pf, params) {
   }
   v_pfs_events <- c(0, pmax(-diff(p_pf), 0))
   share * v_pfs_events * second_line_cost_per_progression(params)
+}
+
+# ===============================================================================
+# PATIENT AND CAREGIVER COSTS (issue #220, extended healthcare perspective)
+# ===============================================================================
+# The Norwegian guidelines for health technology assessment ask for an extended
+# healthcare perspective: besides the healthcare costs, the time the patient
+# and an accompanying caregiver spend on treatment and travel and the travel
+# expense count as costs; productivity losses do not. Every such cost arises
+# at an outpatient contact that the model already counts, so it is charged on
+# those counts:
+#
+#   * a trip (round trip to the hospital and back) costs the travel expense
+#     c_patient_trip plus the travel time t_patient_trip, valued at
+#     c_patient_hour for the patient and, with probability p_caregiver, for
+#     an accompanying caregiver (who travels with the patient, so no second
+#     travel expense);
+#   * a FLOX administration is FLOX_CONTACTS_PER_ADMINISTRATION trips and
+#     t_patient_FLOX hours at the hospital over its two days; a nivolumab
+#     administration one trip and t_patient_nivo hours; a visit without an
+#     administration (baseline, CT scan with consultation, progressed-state
+#     follow-up) one trip and t_patient_visit hours; a second-line contact one
+#     trip and t_patient_sl hours. Hospital time is valued like travel time,
+#     for the patient and the caregiver share.
+#
+# The costs follow the health-care costs they accompany: scheduled contacts
+# times progression-free occupancy, later-sequence administrations per patient
+# assigned, progressed-state follow-up per patient-year of progressed
+# occupancy and second-line contacts at incident progression. They are linear
+# in the curves like those costs, so cells and subgroups add exactly.
+
+# Fields of the parameter list that define the patient and caregiver costs.
+PATIENT_COST_MODEL_PARAMETERS <- c(
+  "c_patient_hour", "c_patient_trip", "t_patient_trip", "t_patient_FLOX",
+  "t_patient_nivo", "t_patient_visit", "t_patient_sl", "p_caregiver")
+
+#' Whether a parameter list costs patient and caregiver time and travel
+#'
+#' A list with none of PATIENT_COST_MODEL_PARAMETERS (the healthcare
+#' perspective, test fixtures, lists built before issue #220) costs none; a
+#' list with only some of them is an error.
+#'
+#' @param params Parameter list.
+#' @return TRUE when every field is present, FALSE when none is.
+patient_costed <- function(params) {
+  v_present <- PATIENT_COST_MODEL_PARAMETERS %in% names(params)
+  if (all(v_present)) return(TRUE)
+  if (!any(v_present)) return(FALSE)
+  stop("Patient-cost parameters incomplete; missing: ",
+       paste(PATIENT_COST_MODEL_PARAMETERS[!v_present], collapse = ", "))
+}
+
+#' Patient and caregiver cost per event (EUR)
+#'
+#' @param params Parameter list with PATIENT_COST_MODEL_PARAMETERS.
+#' @return Named numeric vector: `FLOX` (one administration, both days),
+#'   `nivolumab` (one administration), `visit` (one contact without an
+#'   administration) and `second_line` (one second-line contact).
+patient_cost_per_event <- function(params) {
+  for (field in PATIENT_COST_MODEL_PARAMETERS) {
+    x <- params[[field]]
+    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0) {
+      stop("Patient-cost parameter '", field, "' must be a finite nonnegative scalar.")
+    }
+  }
+  if (params$p_caregiver > 1) stop("p_caregiver must be in [0, 1].")
+  hour <- params$c_patient_hour * (1 + params$p_caregiver)
+  trip <- params$c_patient_trip + params$t_patient_trip * hour
+  c(FLOX = FLOX_CONTACTS_PER_ADMINISTRATION * trip + params$t_patient_FLOX * hour,
+    nivolumab = trip + params$t_patient_nivo * hour,
+    visit = trip + params$t_patient_visit * hour,
+    second_line = trip + params$t_patient_sl * hour)
+}
+
+#' Patient and caregiver costs per time point (undiscounted)
+#'
+#' Scheduled contacts while progression-free (each FLOX and nivolumab
+#' administration of the regimen, each visit point without an administration,
+#' and the baseline visit that c_other_baseline charges at time 0), the
+#' administrations of the third and fourth sequences, the progressed-state
+#' follow-up contacts and the second-line contacts at incident progression
+#' (second_line_cost_per_progression(contacts_only = TRUE); none for a list
+#' without second-line fields).
+#'
+#' @param params Parameter list.
+#' @param p_pf Progression-free occupancy.
+#' @param l_FLOX,l_nivo FLOX and nivolumab schedules of the regimen (0/1; the
+#'   nivolumab schedule all zero for the standard regimen).
+#' @param l_visit Visit schedule (0/1).
+#' @param later Output of later_sequence_resource_use().
+#' @param v_progressed_monitoring Progressed-state follow-up contacts per time
+#'   point (occupancy x rate x interval weight).
+#' @return Numeric vector of the length of p_pf; zeros when the list has no
+#'   patient-cost fields (patient_costed()).
+patient_event_costs <- function(params, p_pf, l_FLOX, l_nivo, l_visit, later,
+                                v_progressed_monitoring) {
+  if (!patient_costed(params)) return(rep(0, length(p_pf)))
+  v_cost <- patient_cost_per_event(params)
+  v_visit_only <- pmax(l_visit - pmin(l_FLOX + l_nivo, 1), 0)
+  v_scheduled <- (l_FLOX * v_cost[["FLOX"]] + l_nivo * v_cost[["nivolumab"]] +
+                    v_visit_only * v_cost[["visit"]]) * p_pf
+  v_scheduled[1] <- v_scheduled[1] + v_cost[["visit"]]
+  v_later <- later$FLOX * v_cost[["FLOX"]] + later$nivolumab * v_cost[["nivolumab"]]
+  v_progressed <- v_progressed_monitoring * v_cost[["visit"]]
+  v_second_line <- rep(0, length(p_pf))
+  if (second_line_costed(params)) {
+    v_second_line <- params$p_pfs_progression * c(0, pmax(-diff(p_pf), 0)) *
+      second_line_cost_per_progression(params, contacts_only = TRUE) * v_cost[["second_line"]]
+  }
+  v_scheduled + v_later + v_progressed + v_second_line
 }
